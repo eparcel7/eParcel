@@ -112,7 +112,8 @@ function renderLogin() {
       } else if (code === "auth/too-many-requests") {
         showMessage("Bahut attempts ho gaye. Thodi der baad dobara try karein.");
       } else {
-        showMessage("Login abhi nahi ho paya. Firebase setup check karke dobara try karein.");
+        const safeCode = code || "unknown-error";
+        showMessage("Login error: " + safeCode + ". Screenshot bhejein; PIN share na karein.");
         console.error("eParcel login error:", code, error);
       }
     } finally {
