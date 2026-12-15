@@ -1,6 +1,3 @@
-import { signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { doc, getDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
-
 const modal = document.getElementById("loginModal");
 const modalBox = modal?.querySelector(".modalbox");
 
@@ -108,6 +105,10 @@ function renderLogin() {
     submit.textContent = "Checking...";
     showMessage("", false);
     try {
+      const [{ signInWithEmailAndPassword, signOut }, { doc, getDoc }] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js"),
+        import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js")
+      ]);
       const internalLoginId = mobile + "@login.eparcel.invalid";
       const credential = await signInWithEmailAndPassword(firebase.auth, internalLoginId, pin);
       const profileSnap = await getDoc(doc(firebase.db, "users", credential.user.uid));
