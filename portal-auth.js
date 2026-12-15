@@ -11,6 +11,25 @@ function showMessage(message, isError = true) {
   el.style.color = isError ? "#a32616" : "#236b35";
 }
 
+function loadPhonePicker() {
+  if (window.intlTelInput) return Promise.resolve(window.intlTelInput);
+  return new Promise((resolve, reject) => {
+    let css = document.querySelector('link[data-phone-picker-css]');
+    if (!css) {
+      css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/dist/css/intlTelInput.min.css";
+      css.dataset.phonePickerCss = "true";
+      document.head.appendChild(css);
+    }
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/dist/js/intlTelInput.min.js";
+    script.onload = () => window.intlTelInput ? resolve(window.intlTelInput) : reject(new Error("Phone picker did not initialize"));
+    script.onerror = () => reject(new Error("Phone picker library could not load"));
+    document.head.appendChild(script);
+  });
+}
+
 function renderLogin() {
   if (!modalBox) return;
   modalBox.innerHTML = `
@@ -35,13 +54,25 @@ function renderLogin() {
   `;
 
   const phoneInput = document.getElementById("pinLoginMobile");
-  const phoneIti = window.intlTelInput ? window.intlTelInput(phoneInput, {
-    initialCountry: "in",
-    separateDialCode: true,
-    nationalMode: true,
-    countrySearch: true,
-    loadUtils: () => import("https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/dist/js/utils.js")
-  }) : null;
+  phoneInput.placeholder = "Mobile number (India +91)";
+  phoneInput.maxLength = 20;
+  const phonePickerPromise = loadPhonePicker().then((intlTelInput) => {
+    const picker = intlTelInput(phoneInput, {
+      initialCountry: "in",
+      preferredCountries: ["in"],
+      separateDialCode: true,
+      nationalMode: true,
+      allowDropdown: true,
+      countrySearch: true,
+      loadUtils: () => import("https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/dist/js/utils.js")
+    });
+    phoneInput.placeholder = "Enter mobile number";
+    return picker;
+  }).catch((error) => {
+    console.error("eParcel country picker load error:", error);
+    showMessage("Country list load nahi hui. Internet connection check karke page reload karein.");
+    return null;
+  });
 
   const close = () => modal.classList.remove("show");
   document.getElementById("pinLoginClose").addEventListener("click", close);
@@ -52,14 +83,13 @@ function renderLogin() {
     const phoneValue = document.getElementById("pinLoginMobile").value.trim();
     let mobile = "";
     try {
-      if (phoneIti) {
-        if (phoneIti.promise) await phoneIti.promise;
-        mobile = phoneIti.getNumber().replace(/\D/g, "");
-      } else {
-        mobile = phoneValue.replace(/\D/g, "");
-      }
+      const phoneIti = await phonePickerPromise;
+      if (!phoneIti) return showMessage("Country code selector load nahi hua. Page reload karein.");
+      if (phoneIti.promise) await phoneIti.promise;
+      mobile = phoneIti.getNumber().replace(/\D/g, "");
     } catch (phoneError) {
       console.error("Phone number parsing error:", phoneError);
+      return showMessage("Mobile number aur country code check karein.");
     }
     const pin = document.getElementById("pinLoginPin").value;
     const submit = document.getElementById("pinLoginSubmit");
