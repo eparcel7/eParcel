@@ -27,6 +27,14 @@ section{padding:45px 6%;text-align:center}
 .service h3{color:#9b7100}
 form{max-width:500px;margin:auto;text-align:left}
 input,textarea{width:100%;padding:14px;margin:8px 0 16px;border:1px solid #ccc;border-radius:7px;font-size:16px}
+.country-picker{position:relative}
+.country-picker input{margin-bottom:16px}
+.country-options{display:none;position:absolute;z-index:20;top:calc(100% - 16px);left:0;right:0;max-height:260px;overflow-y:auto;background:#fff;border:1px solid #ccc;border-radius:8px;box-shadow:0 5px 18px #0002;text-align:left}
+.country-options.open{display:block}
+.country-option{display:flex;align-items:center;gap:11px;width:100%;padding:10px 13px;border:0;background:#fff;text-align:left;font-size:15px;cursor:pointer}
+.country-option:hover,.country-option:focus{background:#fff3c2;outline:none}
+.country-option img{width:26px;height:19px;object-fit:cover;border:1px solid #eee;border-radius:2px}
+.country-empty{padding:13px;color:#666;font-size:14px}
 button{width:100%;padding:15px;background:#FFC800;border:0;border-radius:7px;font-size:17px;font-weight:bold;cursor:pointer}
 footer{background:#111;color:white;text-align:center;padding:25px}
 </style>
@@ -66,8 +74,10 @@ footer{background:#111;color:white;text-align:center;padding:25px}
 <input id="mobile" type="tel" required placeholder="Enter mobile number">
 
 <label>Search Destination Country</label>
-<input id="destination" list="countries" placeholder="Type country name..." autocomplete="off">
-<datalist id="countries"></datalist>
+<div class="country-picker" id="countryPicker">
+<input id="destination" placeholder="Search and select a country..." autocomplete="off" aria-label="Search destination country" aria-expanded="false">
+<div class="country-options" id="countryOptions" role="listbox"></div>
+</div>
 
 <label>Parcel Details</label>
 <textarea id="details" rows="4" placeholder="Describe your parcel"></textarea>
@@ -84,13 +94,55 @@ footer{background:#111;color:white;text-align:center;padding:25px}
 </footer>
 
 <script>
-const countryList = document.getElementById("countries");
+const destinationInput = document.getElementById("destination");
+const countryOptions = document.getElementById("countryOptions");
+const countryPicker = document.getElementById("countryPicker");
+let allCountries = [];
 
-function flagEmoji(code) {
- return code.toUpperCase().replace(/./g, char =>
-  String.fromCodePoint(127397 + char.charCodeAt(0))
- );
+function renderCountries(searchText = "") {
+ const query = searchText.trim().toLowerCase();
+ const matches = allCountries.filter(country => country.name.toLowerCase().includes(query)).slice(0, 80);
+ countryOptions.innerHTML = "";
+ if (!matches.length) {
+  countryOptions.innerHTML = '<div class="country-empty">No country found. Try another name.</div>';
+ } else {
+  matches.forEach(country => {
+   const option = document.createElement("button");
+   option.type = "button";
+   option.className = "country-option";
+   option.setAttribute("role", "option");
+   const flag = document.createElement("img");
+   flag.src = "https://flagcdn.com/w40/" + country.code.toLowerCase() + ".png";
+   flag.alt = "";
+   flag.loading = "lazy";
+   flag.onerror = () => { flag.style.display = "none"; };
+   const name = document.createElement("span");
+   name.textContent = country.name;
+   option.append(flag, name);
+   option.addEventListener("click", () => {
+    destinationInput.value = country.name;
+    closeCountryOptions();
+   });
+   countryOptions.appendChild(option);
+  });
+ }
+ countryOptions.classList.add("open");
+ destinationInput.setAttribute("aria-expanded", "true");
 }
+
+function closeCountryOptions() {
+ countryOptions.classList.remove("open");
+ destinationInput.setAttribute("aria-expanded", "false");
+}
+
+destinationInput.addEventListener("focus", () => renderCountries(destinationInput.value));
+destinationInput.addEventListener("input", () => renderCountries(destinationInput.value));
+document.addEventListener("click", event => {
+ if (!countryPicker.contains(event.target)) closeCountryOptions();
+});
+destinationInput.addEventListener("keydown", event => {
+ if (event.key === "Escape") closeCountryOptions();
+});
 
 fetch("https://restcountries.com/v3.1/all?fields=name,cca2")
 .then(response => {
@@ -98,15 +150,13 @@ fetch("https://restcountries.com/v3.1/all?fields=name,cca2")
  return response.json();
 })
 .then(countries => {
- countries.sort((a,b) => a.name.common.localeCompare(b.name.common));
- countries.forEach(country => {
-  const option = document.createElement("option");
-  option.value = flagEmoji(country.cca2) + " " + country.name.common;
-  countryList.appendChild(option);
- });
+ allCountries = countries
+  .filter(country => country.name && country.name.common && country.cca2)
+  .map(country => ({name: country.name.common, code: country.cca2}))
+  .sort((a,b) => a.name.localeCompare(b.name));
 })
 .catch(() => {
- countryList.innerHTML = "";
+ countryOptions.innerHTML = '<div class="country-empty">Country list could not load. Please try again.</div>';
 });
 
 document.getElementById("bookingForm").addEventListener("submit",function(e){
