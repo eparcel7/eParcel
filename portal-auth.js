@@ -1,0 +1,127 @@
+import { signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { doc, getDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+const modal = document.getElementById("loginModal");
+const modalBox = modal?.querySelector(".modalbox");
+
+function normalizeIndianMobile(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (digits.length === 10) return "91" + digits;
+  if (digits.length === 12 && digits.startsWith("91")) return digits;
+  return null;
+}
+
+function showMessage(message, isError = true) {
+  const el = document.getElementById("pinLoginMessage");
+  if (!el) return;
+  el.textContent = message;
+  el.style.color = isError ? "#a32616" : "#236b35";
+}
+
+function renderLogin() {
+  if (!modalBox) return;
+  modalBox.innerHTML = `
+    <button class="close" id="pinLoginClose" aria-label="Close">×</button>
+    <div class="eyebrow">eParcel secure portal</div>
+    <h2 id="loginTitle">Welcome to eParcel.</h2>
+    <p class="muted">Login using your registered mobile number and 6-digit PIN.</p>
+    <form id="pinLoginForm" autocomplete="on">
+      <div class="field">
+        <label for="pinLoginMobile">Mobile number</label>
+        <input id="pinLoginMobile" type="tel" inputmode="numeric" autocomplete="username" maxlength="15" placeholder="10-digit mobile number" required>
+      </div>
+      <div class="field">
+        <label for="pinLoginPin">6-digit PIN</label>
+        <input id="pinLoginPin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="Enter 6-digit PIN" required>
+      </div>
+      <p id="pinLoginMessage" role="status" aria-live="polite" style="font-size:13px;line-height:1.5;min-height:20px"></p>
+      <button class="btn dark" id="pinLoginSubmit" type="submit" style="width:100%">Login securely</button>
+    </form>
+    <div class="notice" style="margin-top:16px">Access is created and assigned by eParcel Admin. New users cannot select their own role. If you need an account or have forgotten your PIN, contact eParcel Admin.</div>
+    <div class="portal-footer"><button class="btn outline" id="pinLoginCloseBottom" type="button">Close</button></div>
+  `;
+
+  const close = () => modal.classList.remove("show");
+  document.getElementById("pinLoginClose").addEventListener("click", close);
+  document.getElementById("pinLoginCloseBottom").addEventListener("click", close);
+
+  document.getElementById("pinLoginForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const mobile = normalizeIndianMobile(document.getElementById("pinLoginMobile").value);
+    const pin = document.getElementById("pinLoginPin").value;
+    const submit = document.getElementById("pinLoginSubmit");
+    if (!mobile) return showMessage("Please enter a valid 10-digit Indian mobile number.");
+    if (!/^\d{6}$/.test(pin)) return showMessage("PIN must contain exactly 6 digits.");
+
+    const firebase = window.eParcelFirebase;
+    if (!firebase?.auth || !firebase?.db) {
+      return showMessage("Secure login is not ready yet. Please try again in a moment.");
+    }
+
+    submit.disabled = true;
+    submit.textContent = "Checking...";
+    showMessage("", false);
+    try {
+      const internalLoginId = mobile + "@login.eparcel.invalid";
+      const credential = await signInWithEmailAndPassword(firebase.auth, internalLoginId, pin);
+      const profileSnap = await getDoc(doc(firebase.db, "users", credential.user.uid));
+      if (!profileSnap.exists()) {
+        await signOut(firebase.auth);
+        showMessage("Your account is not activated yet. Please contact eParcel Admin.");
+        return;
+      }
+
+      const profile = profileSnap.data();
+      const roleLabels = {
+        super_admin: "Super Admin",
+        franchise: "Franchise",
+        customer: "Customer",
+        sales_executive: "Sales Executive"
+      };
+      const roleLabel = roleLabels[profile.role];
+      if (!roleLabel) {
+        await signOut(firebase.auth);
+        showMessage("Your account role is not valid. Please contact eParcel Admin.");
+        return;
+      }
+
+      modalBox.innerHTML = `
+        <div class="eyebrow">eParcel secure portal</div>
+        <h2>Login successful</h2>
+        <p class="muted">Welcome ${String(profile.displayName || roleLabel).replace(/[&<>"]/g, "")}.</p>
+        <div class="portal-status"><span>VERIFIED ROLE</span> ${roleLabel}</div>
+        <div class="notice">Your account is authenticated. Role-based dashboard and private booking features will be enabled after their access modules and Firestore rules are tested.</div>
+        <div class="portal-footer"><button class="btn dark" id="pinLogout" type="button">Logout</button><button class="btn outline" id="pinDone" type="button">Close</button></div>
+      `;
+      document.getElementById("pinLogout").addEventListener("click", async () => {
+        await signOut(firebase.auth);
+        close();
+        renderLogin();
+      });
+      document.getElementById("pinDone").addEventListener("click", close);
+    } catch (error) {
+      const code = error?.code || "";
+      if (["auth/invalid-credential", "auth/user-not-found", "auth/wrong-password"].includes(code)) {
+        showMessage("Mobile number ya PIN galat hai, ya account abhi create nahi hua.");
+      } else if (code === "auth/too-many-requests") {
+        showMessage("Bahut attempts ho gaye. Thodi der baad dobara try karein.");
+      } else {
+        showMessage("Login abhi nahi ho paya. Firebase setup check karke dobara try karein.");
+        console.error("eParcel login error:", code, error);
+      }
+    } finally {
+      const currentSubmit = document.getElementById("pinLoginSubmit");
+      if (currentSubmit) {
+        currentSubmit.disabled = false;
+        currentSubmit.textContent = "Login securely";
+      }
+    }
+  });
+}
+
+if (modalBox) {
+  renderLogin();
+  window.addEventListener("eparcel-firebase-ready", () => {
+    console.info("eParcel PIN login is connected to Firebase Authentication.");
+  });
+}
