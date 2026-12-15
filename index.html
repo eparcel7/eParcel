@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head>\n<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/dist/css/intlTelInput.min.css">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#FFC800"><meta name="description" content="eParcel international courier services from India worldwide.">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -124,6 +124,6 @@ $("trackBtn").addEventListener("click",()=>{const n=$("trackNo").value.trim();$(
 $("bookingForm").addEventListener("submit",e=>{e.preventDefault();if(!$("destinationCountry").value){alert("Please select a destination country.");$("bookingCountryTrigger").focus();return;}const msg=["New eParcel Booking Enquiry","Name: "+$("customerName").value,"Mobile: "+$("customerPhone").value,"Destination: "+$("destinationCountry").value,"Weight: "+($("weight").value||"Not specified")+" KG","Parcel details: "+($("parcelInfo").value||"Not specified")].join("\n");window.open("https://wa.me/918128558182?text="+encodeURIComponent(msg),"_blank","noopener");});
 if("serviceWorker"in navigator){addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
 </script>
-<script type="module" src="./firebase-init.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/dist/js/intlTelInput.min.js"></script>\n<script type="module" src="./firebase-init.js"></script>
 <script type="module" src="./portal-auth.js"></script>
 </body></html>
