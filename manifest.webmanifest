@@ -1,0 +1,18 @@
+{
+  "name": "eParcel – International Courier Services",
+  "short_name": "eParcel",
+  "description": "Your parcel, our priority. International courier services from India worldwide.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#FFC800",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
