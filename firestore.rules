@@ -1,0 +1,89 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function roleIs(role) { return hasProfile() && userDoc().role == role; }
+    function isAdmin() { return roleIs('super_admin'); }
+    function isFranchise() { return roleIs('franchise'); }
+    function isCustomer() { return roleIs('customer'); }
+    function isSales() { return roleIs('sales_executive'); }
+    function sameBranch(branchId) {
+      return hasProfile() && userDoc().franchiseId == branchId;
+    }
+    function canReadBooking(data) {
+      return isAdmin()
+        || (isFranchise() && sameBranch(data.branchId))
+        || (isCustomer() && data.customerUid == request.auth.uid)
+        || (isSales() && data.salesUid == request.auth.uid);
+    }
+
+    // Roles and franchise assignments are provisioned by the owner in Firebase Console.
+    // A signed-in user can read only their own profile; no client can change role fields.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /franchises/{franchiseId} {
+      allow read: if isAdmin() || (isFranchise() && sameBranch(franchiseId));
+      allow write: if isAdmin();
+    }
+
+    match /customers/{customerId} {
+      allow read: if isAdmin()
+        || (isFranchise() && resource.data.franchiseId == userDoc().franchiseId)
+        || (isCustomer() && resource.data.authUid == request.auth.uid);
+      allow write: if isAdmin()
+        || (isFranchise() && request.resource.data.franchiseId == userDoc().franchiseId);
+    }
+
+    match /rateMaster/{rateId} {
+      allow read: if hasProfile();
+      allow write: if isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      allow read: if canReadBooking(resource.data);
+      allow create: if isAdmin()
+        || (isFranchise() && request.resource.data.branchId == userDoc().franchiseId)
+        || (isSales() && request.resource.data.salesUid == request.auth.uid);
+      allow update: if isAdmin()
+        || (isFranchise() && resource.data.branchId == userDoc().franchiseId
+            && request.resource.data.branchId == resource.data.branchId)
+        || (isSales() && resource.data.salesUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt','notes']));
+      allow delete: if isAdmin();
+    }
+
+    match /ledgerEntries/{entryId} {
+      allow read: if isAdmin()
+        || (isFranchise() && resource.data.franchiseId == userDoc().franchiseId)
+        || (isCustomer() && resource.data.customerUid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    match /trackingEvents/{eventId} {
+      allow read: if isAdmin()
+        || (isFranchise() && resource.data.franchiseId == userDoc().franchiseId)
+        || (isCustomer() && resource.data.customerUid == request.auth.uid)
+        || (isSales() && resource.data.salesUid == request.auth.uid);
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Public unauthenticated writes intentionally remain disabled until a spam-protected
+    // server-side booking endpoint is configured. The website may continue using WhatsApp.
+    match /publicEnquiries/{enquiryId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
