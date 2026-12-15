@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -15,7 +16,7 @@ header a,.btn{background:#111;color:white;padding:12px 20px;border-radius:7px;te
 .hero h1{font-size:42px;margin:12px 0}
 .hero h2{font-size:22px;color:#555}
 .hero p{font-weight:bold;letter-spacing:2px}
-.btn{display:inline-block;margin-top:15px;background:#111}
+.btn{display:inline-block;margin-top:15px}
 section{padding:45px 6%;text-align:center}
 .services{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px}
 .service{padding:25px;background:#fff;border:1px solid #eee;border-radius:12px;box-shadow:0 3px 12px #ddd}
@@ -56,12 +57,17 @@ footer{background:#111;color:white;text-align:center;padding:25px}
 <form id="bookingForm">
 <label>Your Name *</label>
 <input id="name" required placeholder="Enter your name">
+
 <label>Mobile Number *</label>
 <input id="mobile" type="tel" required placeholder="Enter mobile number">
-<label>Destination Country</label>
-<input id="destination" placeholder="Enter destination">
+
+<label>Search Destination Country</label>
+<input id="destination" list="countries" placeholder="Type country name..." autocomplete="off">
+<datalist id="countries"></datalist>
+
 <label>Parcel Details</label>
 <textarea id="details" rows="4" placeholder="Describe your parcel"></textarea>
+
 <button type="submit">SEND BOOKING ENQUIRY</button>
 </form>
 </section>
@@ -74,15 +80,52 @@ footer{background:#111;color:white;text-align:center;padding:25px}
 </footer>
 
 <script>
+const countryList = document.getElementById("countries");
+
+function flagEmoji(code) {
+ return code.toUpperCase().replace(/./g, char =>
+  String.fromCodePoint(127397 + char.charCodeAt(0))
+ );
+}
+
+fetch("https://restcountries.com/v3.1/all?fields=name,cca2")
+.then(response => {
+ if (!response.ok) throw new Error("Country list unavailable");
+ return response.json();
+})
+.then(countries => {
+ countries.sort((a,b) => a.name.common.localeCompare(b.name.common));
+ countries.forEach(country => {
+  const option = document.createElement("option");
+  option.value = flagEmoji(country.cca2) + " " + country.name.common;
+  countryList.appendChild(option);
+ });
+})
+.catch(() => {
+ countryList.innerHTML = "";
+});
+
 document.getElementById("bookingForm").addEventListener("submit",function(e){
-e.preventDefault();
-const name=document.getElementById("name").value;
-const mobile=document.getElementById("mobile").value;
-const destination=document.getElementById("destination").value;
-const details=document.getElementById("details").value;
-const message="New Courier Enquiry%0AName: "+encodeURIComponent(name)+"%0AMobile: "+encodeURIComponent(mobile)+"%0ADestination: "+encodeURIComponent(destination)+"%0AParcel Details: "+encodeURIComponent(details);
-window.open("https://wa.me/919033525527?text="+message,"_blank");
+ e.preventDefault();
+
+ const name = document.getElementById("name").value;
+ const mobile = document.getElementById("mobile").value;
+ const destination = document.getElementById("destination").value;
+ const details = document.getElementById("details").value;
+
+ const message =
+ "New Courier Enquiry\n" +
+ "Name: " + name + "\n" +
+ "Mobile: " + mobile + "\n" +
+ "Destination: " + destination + "\n" +
+ "Parcel Details: " + details;
+
+ window.open(
+  "https://wa.me/919033525527?text=" + encodeURIComponent(message),
+  "_blank"
+ );
 });
 </script>
+
 </body>
 </html>
