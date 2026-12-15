@@ -33,6 +33,10 @@ jobs:
           java-version: "21"
       - name: Install dependencies
         run: npm install
+      - name: Prepare packaged website files
+        run: |
+          mkdir -p www
+          cp index.html manifest.webmanifest icon.svg sw.js www/
       - name: Add Android platform
         run: npx cap add android
       - name: Sync Android project
