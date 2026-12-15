@@ -1,9 +1,9 @@
 {
   "appId": "com.eparcel.india",
   "appName": "eParcel",
-  "webDir": ".",
+  "webDir": "www",
+  "bundledWebRuntime": false,
   "server": {
-    "url": "https://eparcel7.github.io/eParcel/",
     "cleartext": false,
     "allowNavigation": [
       "eparcel7.github.io",
