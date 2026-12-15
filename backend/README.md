@@ -29,3 +29,8 @@ Secure OTP/MPIN login, customer accounts, admin CRUD, private franchise dashboar
 
 ## Android app
 The Capacitor configuration currently wraps the GitHub Pages website. A successful GitHub Actions debug build is required to obtain an APK. This wrapper is not a native production app and cannot provide secure accounts until the backend is connected.
+
+
+## Business contact
+- Phone / WhatsApp: +91 81285 58182
+- Email: parcelvala@gmail.com
