@@ -129,7 +129,8 @@ alter table public.sales_commissions enable row level security;
 drop policy if exists "profiles read self or admin" on public.profiles;
 create policy "profiles read self or admin" on public.profiles for select to authenticated using (id = auth.uid() or public.is_admin() or (role = 'customer' and public.current_role() = 'franchise' and franchise_id = public.current_franchise_id()));
 drop policy if exists "profiles update self basic fields" on public.profiles;
-create policy "profiles update self basic fields" on public.profiles for update to authenticated using (id = auth.uid() or public.is_admin()) with check (id = auth.uid() or public.is_admin());
+drop policy if exists "profiles admin update only" on public.profiles;
+create policy "profiles admin update only" on public.profiles for update to authenticated using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists "franchises visible to own users or admin" on public.franchises;
 create policy "franchises visible to own users or admin" on public.franchises for select to authenticated using (public.is_admin() or id = public.current_franchise_id());
@@ -138,12 +139,11 @@ create policy "franchises admin manage" on public.franchises for all to authenti
 
 drop policy if exists "rates admin manage and scoped read" on public.rate_rules;
 create policy "rates admin manage and scoped read" on public.rate_rules for all to authenticated using (public.is_admin()) with check (public.is_admin());
+-- Rate rules stay private. Public/customer quote calculations must use a server-side function
+-- that returns only the final quote, never base costs or internal margins.
 drop policy if exists "rates active public quote read" on public.rate_rules;
-create policy "rates active public quote read" on public.rate_rules for select to anon, authenticated using (active = true and current_date >= valid_from and (valid_until is null or current_date <= valid_until) and audience = 'one_time');
 drop policy if exists "rates franchise scoped read" on public.rate_rules;
-create policy "rates franchise scoped read" on public.rate_rules for select to authenticated using (active = true and audience = 'franchise' and franchise_id = public.current_franchise_id());
 drop policy if exists "rates customer read" on public.rate_rules;
-create policy "rates customer read" on public.rate_rules for select to authenticated using (active = true and audience = 'customer');
 
 drop policy if exists "bookings scoped read" on public.bookings;
 create policy "bookings scoped read" on public.bookings for select to authenticated using (
@@ -151,11 +151,8 @@ create policy "bookings scoped read" on public.bookings for select to authentica
   or (franchise_id is not null and franchise_id = public.current_franchise_id())
 );
 drop policy if exists "bookings admin or own-role insert" on public.bookings;
-create policy "bookings admin or own-role insert" on public.bookings for insert to authenticated with check (
-  public.is_admin() or customer_id = auth.uid()
-  or (public.current_role() = 'franchise' and franchise_id = public.current_franchise_id())
-  or (public.current_role() = 'sales_executive' and sales_executive_id = auth.uid())
-);
+drop policy if exists "bookings admin insert only" on public.bookings;
+create policy "bookings admin insert only" on public.bookings for insert to authenticated with check (public.is_admin());
 drop policy if exists "bookings admin update" on public.bookings;
 create policy "bookings admin update" on public.bookings for update to authenticated using (public.is_admin()) with check (public.is_admin());
 
@@ -178,7 +175,9 @@ create policy "commission admin manage" on public.sales_commissions for all to a
 
 -- IMPORTANT SECURITY NOTE:
 -- Promote the first trusted owner profile to role='admin' manually from the Supabase SQL editor.
--- Do not allow users to self-assign roles or franchise_id. Restrict profile updates to safe columns
--- with a database trigger or server-side function before enabling public sign-up in production.
--- Configure Supabase Phone OTP and verify the account before creating customer profiles.
--- Add server-side booking/pricing functions so the browser cannot submit or alter price snapshots.
+-- Role and franchise assignments are admin-only. Self-service profile editing is intentionally
+-- disabled until a safe server-side function is added.
+-- Rate rules are private; add a server-side quote function that returns only customer-facing totals.
+-- Booking creation is admin-only until a server-side booking function validates role, rate, margin,
+-- commission and immutable price snapshot. Do not grant direct browser insert permission.
+-- Configure Supabase Phone OTP and verify accounts before creating customer profiles.
