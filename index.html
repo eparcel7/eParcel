@@ -1,1 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FFC800">
+<title>eParcel | International Courier Services</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#fff;color:#222}
+header{background:#FFC800;padding:18px 6%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.logo{font-size:30px;font-weight:900;color:#111}
+header a,.btn{background:#111;color:white;padding:12px 20px;border-radius:7px;text-decoration:none;font-weight:bold}
+.hero{text-align:center;padding:75px 20px;background:#fff8dc}
+.hero h1{font-size:42px;margin:12px 0}
+.hero h2{font-size:22px;color:#555}
+.hero p{font-weight:bold;letter-spacing:2px}
+.btn{display:inline-block;margin-top:15px;background:#111}
+section{padding:45px 6%;text-align:center}
+.services{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px}
+.service{padding:25px;background:#fff;border:1px solid #eee;border-radius:12px;box-shadow:0 3px 12px #ddd}
+.service h3{color:#9b7100}
+form{max-width:500px;margin:auto;text-align:left}
+input,textarea{width:100%;padding:14px;margin:8px 0 16px;border:1px solid #ccc;border-radius:7px;font-size:16px}
+button{width:100%;padding:15px;background:#FFC800;border:0;border-radius:7px;font-size:17px;font-weight:bold;cursor:pointer}
+footer{background:#111;color:white;text-align:center;padding:25px}
+</style>
+</head>
+<body>
 
+<header>
+<div class="logo">eParcel</div>
+<a href="https://wa.me/919033525527">WhatsApp Us</a>
+</header>
+
+<div class="hero">
+<h2>FROM INDIA TO WORLDWIDE</h2>
+<h1>YOUR PARCEL, OUR PRIORITY</h1>
+<p>FAST • SAFE • RELIABLE</p>
+<h3>INTERNATIONAL COURIER SERVICES</h3>
+<a class="btn" href="#booking">BOOK YOUR COURIER</a>
+</div>
+
+<section>
+<h2>Our Services</h2>
+<div class="services">
+<div class="service"><h3>🌍 Worldwide Reach</h3><p>Send parcels from India to destinations worldwide.</p></div>
+<div class="service"><h3>📦 Safe Delivery</h3><p>Reliable international courier service.</p></div>
+<div class="service"><h3>🚀 Fast Service</h3><p>Simple and convenient courier booking enquiries.</p></div>
+</div>
+</section>
+
+<section id="booking">
+<h2>Book Your Courier</h2>
+<p>Fill in your details. We will contact you.</p>
+<form id="bookingForm">
+<label>Your Name *</label>
+<input id="name" required placeholder="Enter your name">
+<label>Mobile Number *</label>
+<input id="mobile" type="tel" required placeholder="Enter mobile number">
+<label>Destination Country</label>
+<input id="destination" placeholder="Enter destination">
+<label>Parcel Details</label>
+<textarea id="details" rows="4" placeholder="Describe your parcel"></textarea>
+<button type="submit">SEND BOOKING ENQUIRY</button>
+</form>
+</section>
+
+<footer>
+<h2>eParcel</h2>
+<p>YOUR PARCEL, OUR PRIORITY</p>
+<p>Call / WhatsApp: +91 90335 25527</p>
+<p>International Courier Services</p>
+</footer>
+
+<script>
+document.getElementById("bookingForm").addEventListener("submit",function(e){
+e.preventDefault();
+const name=document.getElementById("name").value;
+const mobile=document.getElementById("mobile").value;
+const destination=document.getElementById("destination").value;
+const details=document.getElementById("details").value;
+const message="New Courier Enquiry%0AName: "+encodeURIComponent(name)+"%0AMobile: "+encodeURIComponent(mobile)+"%0ADestination: "+encodeURIComponent(destination)+"%0AParcel Details: "+encodeURIComponent(details);
+window.open("https://wa.me/919033525527?text="+message,"_blank");
+});
+</script>
+</body>
+</html>
