@@ -113,8 +113,13 @@ function renderLogin() {
       const credential = await signInWithEmailAndPassword(firebase.auth, internalLoginId, pin);
       const profileSnap = await getDoc(doc(firebase.db, "users", credential.user.uid));
       if (!profileSnap.exists()) {
+        console.error("eParcel profile document missing:", {
+          projectId: firebase.app?.options?.projectId || "unknown",
+          uid: credential.user.uid,
+          expectedPath: "users/" + credential.user.uid
+        });
         await signOut(firebase.auth);
-        showMessage("Your account is not activated yet. Please contact eParcel Admin.");
+        showMessage("Profile record not found in eParcel Firestore. Check the (default) database: users / signed-in UID.");
         return;
       }
 
