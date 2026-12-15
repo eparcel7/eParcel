@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - "index.html"
+      - "manifest.webmanifest"
+      - "sw.js"
+      - "icon.svg"
       - "package.json"
       - "package-lock.json"
       - "capacitor.config.json"
