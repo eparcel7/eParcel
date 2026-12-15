@@ -54,9 +54,9 @@ function renderLogin() {
     try {
       if (phoneIti) {
         if (phoneIti.promise) await phoneIti.promise;
-        mobile = phoneIti.getNumber().replace(/\\D/g, "");
+        mobile = phoneIti.getNumber().replace(/\D/g, "");
       } else {
-        mobile = phoneValue.replace(/\\D/g, "");
+        mobile = phoneValue.replace(/\D/g, "");
       }
     } catch (phoneError) {
       console.error("Phone number parsing error:", phoneError);
