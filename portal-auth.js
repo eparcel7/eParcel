@@ -119,7 +119,7 @@ function renderLogin() {
           expectedPath: "users/" + credential.user.uid
         });
         await signOut(firebase.auth);
-        showMessage("Profile record not found in eParcel Firestore. Check the (default) database: users / signed-in UID.");
+        showMessage("Profile missing in Firebase project " + (firebase.app?.options?.projectId || "unknown") + ". Signed-in UID: " + credential.user.uid + ". Firestore path required: users/" + credential.user.uid + ".");
         return;
       }
 
