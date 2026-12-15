@@ -78,7 +78,13 @@ function renderLogin() {
         customer: "Customer",
         sales_executive: "Sales Executive"
       };
-      if (profile.active === false) {\n        await signOut(firebase.auth);\n        showMessage("Your account is inactive. Please contact eParcel Admin.");\n        return;\n      }\n\n      const roleLabel = roleLabels[profile.role];
+      if (profile.active === false) {
+        await signOut(firebase.auth);
+        showMessage("Your account is inactive. Please contact eParcel Admin.");
+        return;
+      }
+
+      const roleLabel = roleLabels[profile.role];
       if (!roleLabel) {
         await signOut(firebase.auth);
         showMessage("Your account role is not valid. Please contact eParcel Admin.");
