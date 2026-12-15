@@ -4,13 +4,6 @@ import { doc, getDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase
 const modal = document.getElementById("loginModal");
 const modalBox = modal?.querySelector(".modalbox");
 
-function normalizeIndianMobile(value) {
-  const digits = String(value || "").replace(/\D/g, "");
-  if (digits.length === 10) return "91" + digits;
-  if (digits.length === 12 && digits.startsWith("91")) return digits;
-  return null;
-}
-
 function showMessage(message, isError = true) {
   const el = document.getElementById("pinLoginMessage");
   if (!el) return;
@@ -41,16 +34,36 @@ function renderLogin() {
     <div class="portal-footer"><button class="btn outline" id="pinLoginCloseBottom" type="button">Close</button></div>
   `;
 
+  const phoneInput = document.getElementById("pinLoginMobile");
+  const phoneIti = window.intlTelInput ? window.intlTelInput(phoneInput, {
+    initialCountry: "in",
+    separateDialCode: true,
+    nationalMode: true,
+    countrySearch: true,
+    loadUtils: () => import("https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/dist/js/utils.js")
+  }) : null;
+
   const close = () => modal.classList.remove("show");
   document.getElementById("pinLoginClose").addEventListener("click", close);
   document.getElementById("pinLoginCloseBottom").addEventListener("click", close);
 
   document.getElementById("pinLoginForm").addEventListener("submit", async (event) => {
     event.preventDefault();
-    const mobile = normalizeIndianMobile(document.getElementById("pinLoginMobile").value);
+    const phoneValue = document.getElementById("pinLoginMobile").value.trim();
+    let mobile = "";
+    try {
+      if (phoneIti) {
+        if (phoneIti.promise) await phoneIti.promise;
+        mobile = phoneIti.getNumber().replace(/\\D/g, "");
+      } else {
+        mobile = phoneValue.replace(/\\D/g, "");
+      }
+    } catch (phoneError) {
+      console.error("Phone number parsing error:", phoneError);
+    }
     const pin = document.getElementById("pinLoginPin").value;
     const submit = document.getElementById("pinLoginSubmit");
-    if (!mobile) return showMessage("Please enter a valid 10-digit Indian mobile number.");
+    if (!mobile || mobile.length < 7 || mobile.length > 15) return showMessage("Please enter a valid international mobile number.");
     if (!/^\d{6}$/.test(pin)) return showMessage("PIN must contain exactly 6 digits.");
 
     const firebase = window.eParcelFirebase;
