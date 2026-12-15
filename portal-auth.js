@@ -54,6 +54,9 @@ function renderLogin() {
   `;
 
   const phoneInput = document.getElementById("pinLoginMobile");
+  const pickerStyle = document.createElement("style");
+  pickerStyle.textContent = ".iti{width:100%;display:block}.iti input{width:100%}";
+  document.head.appendChild(pickerStyle);
   phoneInput.placeholder = "Mobile number (India +91)";
   phoneInput.maxLength = 20;
   const phonePickerPromise = loadPhonePicker().then((intlTelInput) => {
