@@ -8,12 +8,12 @@ Selected platform: Firebase Spark (free) plan.
 - GitHub Pages remains the website host for now.
 
 ## Create the Firebase project
-1. Open https://console.firebase.google.com/ and create a project named eParcel.
+1. Open https://console.firebase.google.com/ and select the existing project whose Project ID is `eparcel7`.
 2. Keep the project on the Spark plan. Do not add a billing account.
-3. Add a Web app named eParcel Website.
-4. Copy its web config into a local `firebase-config.js` copied from `firebase-config.example.js`. Do not commit personal credentials or service-account keys.
+3. The Web app named eParcel Website is registered. Its browser config is stored in the public repository file `firebase-config.js`; Firebase web config is not a password or service-account key.
+4. The website now loads the Firebase Web SDK and initializes Authentication and Firestore clients. No sign-in or database read/write flow is enabled yet.
 5. Enable Authentication > Sign-in method > Email/Password.
-6. Create Cloud Firestore in production mode and deploy the repository's `firestore.rules`.
+6. Create Cloud Firestore in production mode. Review and test `firestore.rules` in Rules Playground / Emulator before publishing; do not use untested rules for production data.
 7. Register the authorized website domain `eparcel7.github.io` in Authentication > Settings > Authorized domains.
 
 ## Initial Firestore data model
