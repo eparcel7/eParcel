@@ -34,6 +34,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Check portal JavaScript syntax
+        run: node --input-type=module --check < portal-auth.js
       - name: Install dependencies
         run: npm install
       - name: Prepare packaged website files
