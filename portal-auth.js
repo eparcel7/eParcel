@@ -111,15 +111,15 @@ function renderLogin() {
       ]);
       const internalLoginId = mobile + "@login.eparcel.invalid";
       const credential = await signInWithEmailAndPassword(firebase.auth, internalLoginId, pin);
-      const profileSnap = await getDoc(doc(firebase.db, "users", credential.user.uid));
+      const profileSnap = await getDoc(doc(firebase.db, "Users", credential.user.uid));
       if (!profileSnap.exists()) {
         console.error("eParcel profile document missing:", {
           projectId: firebase.app?.options?.projectId || "unknown",
           uid: credential.user.uid,
-          expectedPath: "users/" + credential.user.uid
+          expectedPath: "Users/" + credential.user.uid
         });
         await signOut(firebase.auth);
-        showMessage("Profile missing in Firebase project " + (firebase.app?.options?.projectId || "unknown") + ". Signed-in UID: " + credential.user.uid + ". Firestore path required: users/" + credential.user.uid + ".");
+        showMessage("Profile missing in Firebase project " + (firebase.app?.options?.projectId || "unknown") + ". Signed-in UID: " + credential.user.uid + ". Firestore path required: Users/" + credential.user.uid + ".");
         return;
       }
 
