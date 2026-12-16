@@ -20,14 +20,7 @@ function setAuthMode(mode){
  $("authNotice").textContent=mode==="login"?"Accounts and roles are assigned by eParcel Admin.":"New registrations are created as Customer accounts and remain pending until eParcel Admin activates them.";
  message("",false);
 }
-<style>
-.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f3f3f1;padding:5px;border-radius:12px;margin:16px 0}
-.auth-tab{border:0;background:transparent;padding:11px;border-radius:9px;font-weight:850;cursor:pointer;color:#555}
-.auth-tab.active{background:#171717;color:#fff}
-.iti{width:100%;display:block}.iti input{width:100%!important;padding-top:13px!important;padding-bottom:13px!important}
-.iti__country-list{z-index:100!important;max-width:min(340px,80vw)}
-.portal-box [hidden]{display:none!important}
-</style>\nfunction loginView(){
+function loginView(){
  if(!box)return;
  box.classList.remove("portal-dashboard");
  box.classList.add("portal-box");
