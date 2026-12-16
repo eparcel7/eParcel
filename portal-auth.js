@@ -5,39 +5,85 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
 const date=v=>v?new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"—";
 const roles={super_admin:"Super Admin",franchise:"Franchise",customer:"Customer",sales_executive:"Sales Executive"};
-let user=null,profile=null,mode="login",phonePicker=null;
+let user=null,profile=null,mode="phone",phonePicker=null,authDigits="",pendingName="",pendingPin="";
 function msg(el,s,bad=false){if(!el)return;el.hidden=false;el.textContent=s;el.style.color=bad?"#a32616":"#236b35";}
-function phone(){return (phonePicker?.getNumber?.()||$("authPhone")?.value||"").replace(/\D/g,"");}
+function phone(){return (phonePicker?.getNumber?.()||$("authPhone")?.value||"").replace(/\\D/g,"");}
+function authShell(){return '<button class="close" id="authClose">×</button><div class="eyebrow">eParcel secure portal</div><h2>WELCOME TO ePARCEL</h2>';}
 function renderAuth(){
  if(!box)return;
  box.className="modalbox portal-box";
- box.innerHTML='<button class="close" id="authClose">×</button><div class="eyebrow">eParcel secure portal</div><h2>Welcome to eParcel.</h2><div class="auth-tabs"><button id="loginTab" class="auth-tab '+(mode==="login"?"active":"")+'">Login</button><button id="registerTab" class="auth-tab '+(mode==="register"?"active":"")+'>Register</button></div><p class="muted">'+(mode==="login"?"Login with mobile number and 6-digit PIN.":"Create a customer account. Admin approval is required.")+'</p><form id="authForm"><div class="field" id="nameWrap" '+(mode==="login"?"hidden":"")+'><label>Full name</label><input id="authName" maxlength="80"></div><div class="field"><label>Mobile number</label><input id="authPhone" type="tel" required></div><div class="field"><label>6-digit PIN</label><input id="authPin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required></div><div class="field" id="confirmWrap" '+(mode==="login"?"hidden":"")+'><label>Confirm PIN</label><input id="authConfirm" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6"></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">'+(mode==="login"?"Login securely":"Create customer account")+'</button></form><div class="notice">New registrations are inactive Customers until Admin approval. Never share your PIN.</div>';
+ let body="";
+ if(mode==="phone"){
+  body='<p class="muted">ENTER YOUR MOBILE NUMBER TO CONTINUE.</p><form id="authForm"><div class="field"><label>MOBILE NUMBER</label><input id="authPhone" type="tel" value="" required autocomplete="tel"></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">CONTINUE</button></form>';
+ }else if(mode==="login"){
+  body='<p class="muted">WELCOME BACK. ENTER YOUR 6-DIGIT MPIN.</p><form id="authForm"><div class="field"><label>MOBILE NUMBER</label><input value="'+esc("+"+authDigits)+'" disabled></div><div class="field"><label>MPIN</label><input id="authPin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="current-password" required></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">LOGIN TO DASHBOARD</button></form><button class="auth-tab" id="forgotPin" type="button">FORGOT MPIN? CONTACT ADMIN</button><button class="auth-tab" id="backPhone" type="button">CHANGE NUMBER</button>';
+ }else if(mode==="new"){
+  body='<p class="muted">NEW CUSTOMER? CREATE YOUR ACCOUNT.</p><form id="authForm"><div class="field"><label>MOBILE NUMBER</label><input value="'+esc("+"+authDigits)+'" disabled></div><div class="field"><label>YOUR NAME</label><input id="authName" maxlength="80" required autocomplete="name"></div><div class="field"><label>CREATE 6-DIGIT MPIN</label><input id="authPin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="new-password"></div><div class="field"><label>CONFIRM MPIN</label><input id="authConfirm" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="new-password"></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">VERIFY NUMBER & CREATE ACCOUNT</button></form><button class="auth-tab" id="backPhone" type="button">CHANGE NUMBER</button><div class="notice">MOBILE OTP VERIFICATION IS REQUIRED TO PROTECT YOUR ACCOUNT.</div>';
+ }else{
+  body='<p class="muted">ENTER THE SMS OTP SENT TO '+esc("+"+authDigits)+'.</p><form id="authForm"><div class="field"><label>6-DIGIT OTP</label><input id="authOtp" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="one-time-code"></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">VERIFY & OPEN DASHBOARD</button></form><button class="auth-tab" id="backPhone" type="button">CANCEL</button>';
+ }
+ box.innerHTML=authShell()+body;
  $("authClose").onclick=()=>modal.classList.remove("show");
- $("loginTab").onclick=()=>{mode="login";renderAuth();};
- $("registerTab").onclick=()=>{mode="register";renderAuth();};
- phonePicker=window.intlTelInput?window.intlTelInput($("authPhone"),{initialCountry:"in",separateDialCode:true,nationalMode:false,preferredCountries:["in","ae","gb","us","ca","au"]}):null;
- $("authForm").onsubmit=authSubmit;
+ $("backPhone")?.addEventListener("click",()=>{mode="phone";renderAuth();});
+ $("forgotPin")?.addEventListener("click",()=>msg($("authMessage"),"FOR MPIN RESET, CONTACT ePARCEL ADMIN: +91 8128558182."));
+ if(mode==="phone"){
+  phonePicker=window.intlTelInput?window.intlTelInput($("authPhone"),{initialCountry:"in",separateDialCode:true,nationalMode:false,preferredCountries:["in","ae","gb","us","ca","au"]}):null;
+  if(authDigits)phonePicker?.setNumber("+"+authDigits);
+  $("authForm").onsubmit=phoneContinue;
+ }else if(mode==="login")$("authForm").onsubmit=existingLogin;
+ else if(mode==="new")$("authForm").onsubmit=beginSignup;
+ else $("authForm").onsubmit=verifySignup;
 }
-async function authSubmit(e){
- e.preventDefault();const digits=phone(),pin=$("authPin").value,el=$("authMessage"),btn=$("authSubmit");
- if(digits.length<10||digits.length>15)return msg(el,"Enter valid mobile number with country code.",true);
- if(!/^\d{6}$/.test(pin))return msg(el,"PIN must be exactly 6 digits.",true);
- const email=digits+"@login.eparcel.invalid";btn.disabled=true;
+async function phoneContinue(e){
+ e.preventDefault();authDigits=phone();const el=$("authMessage"),btn=$("authSubmit");
+ if(authDigits.length<10||authDigits.length>15)return msg(el,"ENTER A VALID MOBILE NUMBER WITH COUNTRY CODE.",true);
+ btn.disabled=true;
  try{
-  if(mode==="register"){
-   const name=$("authName").value.trim();if(name.length<2)throw Error("Enter your full name.");
-   if(pin!==$("authConfirm").value)throw Error("PINs do not match.");
-   const {data,error}=await supabase.auth.signUp({email,password:pin,options:{data:{display_name:name,phone:"+"+digits}}});
-   if(error)throw error;
-   if(!data.session){msg(el,"Signup received. Admin must turn OFF email confirmation in Supabase Authentication settings before phone/PIN login works.",true);return;}
-   await supabase.auth.signOut();msg(el,"Registration submitted. Your account is pending Admin approval.");return;
-  }
-  const {data,error}=await supabase.auth.signInWithPassword({email,password:pin});if(error)throw error;
-  const {data:p,error:pe}=await supabase.from("profiles").select("*").eq("id",data.user.id).single();if(pe)throw pe;
-  if(!p.active||!roles[p.role]){await supabase.auth.signOut();throw Error("Account pending Admin approval.");}
-  user=data.user;profile=p;await dashboard();
- }catch(err){msg(el,err.message||"Authentication failed.",true);}
- finally{btn.disabled=false;}
+  const {data,error}=await supabase.rpc("phone_account_exists",{p_phone:"+"+authDigits});
+  if(error)throw error;
+  mode=data? "login":"new";renderAuth();
+ }catch(err){msg(el,err.message||"COULD NOT CHECK THIS NUMBER.",true);}
+ finally{if($("authSubmit"))$("authSubmit").disabled=false;}
+}
+async function existingLogin(e){
+ e.preventDefault();const pin=$("authPin").value,el=$("authMessage"),btn=$("authSubmit");
+ if(!/^\\d{6}$/.test(pin))return msg(el,"MPIN MUST BE EXACTLY 6 DIGITS.",true);
+ btn.disabled=true;
+ try{
+  let result=await supabase.auth.signInWithPassword({phone:"+"+authDigits,password:pin});
+  if(result.error)result=await supabase.auth.signInWithPassword({email:authDigits+"@login.eparcel.invalid",password:pin});
+  if(result.error)throw result.error;
+  const {data:p,error:pe}=await supabase.from("profiles").select("*").eq("id",result.data.user.id).single();if(pe)throw pe;
+  if(!p.active||!roles[p.role]){await supabase.auth.signOut();throw Error("ACCOUNT INACTIVE. PLEASE CONTACT ADMIN.");}
+  user=result.data.user;profile=p;await dashboard();
+ }catch(err){msg(el,err.message||"LOGIN FAILED.",true);}
+ finally{if($("authSubmit"))$("authSubmit").disabled=false;}
+}
+async function beginSignup(e){
+ e.preventDefault();const name=$("authName").value.trim().toUpperCase(),pin=$("authPin").value,confirm=$("authConfirm").value,el=$("authMessage"),btn=$("authSubmit");
+ if(name.length<2)return msg(el,"PLEASE ENTER YOUR NAME.",true);
+ if(!/^\\d{6}$/.test(pin))return msg(el,"MPIN MUST BE EXACTLY 6 DIGITS.",true);
+ if(pin!==confirm)return msg(el,"MPIN DOES NOT MATCH.",true);
+ pendingName=name;pendingPin=pin;btn.disabled=true;
+ try{
+  const {error}=await supabase.auth.signInWithOtp({phone:"+"+authDigits,options:{shouldCreateUser:true,data:{display_name:pendingName}}});
+  if(error)throw error;
+  mode="otp";renderAuth();
+ }catch(err){msg(el,"OTP COULD NOT BE SENT. ENABLE SUPABASE PHONE AUTH AND CONFIGURE AN SMS PROVIDER. "+(err.message||""),true);}
+ finally{if($("authSubmit"))$("authSubmit").disabled=false;}
+}
+async function verifySignup(e){
+ e.preventDefault();const token=$("authOtp").value,el=$("authMessage"),btn=$("authSubmit");
+ if(!/^\\d{6}$/.test(token))return msg(el,"ENTER THE 6-DIGIT OTP.",true);
+ btn.disabled=true;
+ try{
+  const {data,error}=await supabase.auth.verifyOtp({phone:"+"+authDigits,token,type:"sms"});if(error)throw error;
+  const {data:u,error:ue}=await supabase.auth.updateUser({password:pendingPin,data:{display_name:pendingName,phone:"+"+authDigits}});if(ue)throw ue;
+  const {data:p,error:pe}=await supabase.from("profiles").select("*").eq("id",u.user.id).single();if(pe)throw pe;
+  if(!p.active||!roles[p.role])throw Error("ACCOUNT IS NOT ACTIVE. CONTACT ADMIN.");
+  user=u.user;profile=p;pendingPin="";await dashboard();
+ }catch(err){msg(el,err.message||"VERIFICATION FAILED.",true);}
+ finally{if($("authSubmit"))$("authSubmit").disabled=false;}
 }
 function logout(){supabase.auth.signOut().finally(()=>{user=null;profile=null;mode="login";renderAuth();modal.classList.add("show");});}
 function table(head,rows){if(!rows.length)return '<div class="pd-empty">No records yet.</div>';return '<div class="pd-table-wrap"><table class="pd-table"><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>';}
@@ -94,4 +140,4 @@ function publicForms(){
  const track=$("trackBtn");if(track)track.onclick=async()=>{const awb=$("trackNo").value.trim(),out=$("trackMessage");out.style.display="block";if(!awb)return msg(out,"Enter AWB number.",true);track.disabled=true;try{const {data,error}=await supabase.rpc("track_shipment",{p_awb:awb});if(error)throw error;if(!data?.found)return msg(out,"Shipment not found. Check AWB and try again.",true);out.innerHTML="<b>"+esc(data.awb)+"</b> · "+esc(data.status)+"<p>Destination: "+esc(data.destination_country)+"<br>Current location: "+esc(data.current_location||"Awaiting update")+"</p><ol>"+(data.events||[]).map(x=>"<li><b>"+esc(x.status)+"</b> — "+esc(x.location)+"<br>"+esc(x.description)+" · "+date(x.created_at)+"</li>").join("")+"</ol>";}catch(err){msg(out,err.message,true);}finally{track.disabled=false;}};
  const calc=$("calcBtn");if(calc)calc.onclick=async()=>{const country=$("calcCountry").value,weight=Number($("calcWeight").value),out=$("calcResult");out.style.display="block";if(!country||weight<=0)return msg(out,"Select country and enter a valid weight.",true);calc.disabled=true;try{const {data,error}=await supabase.rpc("get_public_rates",{p_country:country,p_weight:weight});if(error)throw error;out.innerHTML=data?.length?data.map(x=>"<p>"+esc(x.carrier)+": <b>"+money(x.quoted_rate)+"</b></p>").join(""):"No active rate for this destination/weight. Contact eParcel for a quote.";}catch(err){msg(out,err.message,true);}finally{calc.disabled=false;}};
 }
-if(modal&&box){renderAuth();$("loginBtn")?.addEventListener("click",()=>{mode="login";renderAuth();modal.classList.add("show");});$("closeModal")?.addEventListener("click",()=>modal.classList.remove("show"));publicForms();supabase.auth.getSession().then(async({data})=>{if(data.session){user=data.session.user;const {data:p}=await supabase.from("profiles").select("*").eq("id",user.id).maybeSingle();if(p?.active&&roles[p.role]){profile=p;await dashboard();}}});}
+if(modal&&box){renderAuth();document.addEventListener("input",e=>{const t=e.target;if(t instanceof HTMLInputElement||t instanceof HTMLTextAreaElement){if(!["password","email","tel","number","url"].includes(t.type))t.value=t.value.toUpperCase();}} ,true);$("loginBtn")?.addEventListener("click",()=>{mode="login";renderAuth();modal.classList.add("show");});$("closeModal")?.addEventListener("click",()=>modal.classList.remove("show"));publicForms();supabase.auth.getSession().then(async({data})=>{if(data.session){user=data.session.user;const {data:p}=await supabase.from("profiles").select("*").eq("id",user.id).maybeSingle();if(p?.active&&roles[p.role]){profile=p;await dashboard();}}});}
