@@ -39,7 +39,7 @@ jobs:
       - name: Prepare packaged website files
         run: |
           mkdir -p www
-          cp index.html manifest.webmanifest icon.svg sw.js www/
+          cp index.html manifest.webmanifest icon.svg eparcel-logo.svg portal-auth.js supabase-client.js sw.js www/
       - name: Add Android platform
         run: npx cap add android
       - name: Sync Android project
