@@ -27,7 +27,14 @@ service cloud.firestore {
     // A signed-in user can read only their own profile; no client can change role fields.
     match /Users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow create, update, delete: if isAdmin();
+      allow create: if isAdmin()
+        || (signedIn()
+            && request.auth.uid == uid
+            && request.resource.data.role == 'customer'
+            && request.resource.data.active == false
+            && request.resource.data.keys().hasAll(['displayName','phone','role','active','franchiseId','createdAt','updatedAt'])
+            && request.resource.data.keys().hasOnly(['displayName','phone','role','active','franchiseId','createdAt','updatedAt']));
+      allow update, delete: if isAdmin();
     }
 
     match /franchises/{franchiseId} {
