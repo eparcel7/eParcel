@@ -93,3 +93,34 @@ end;
 $$;
 
 revoke all on function public.protect_single_super_admin() from public, anon, authenticated;
+
+-- Rate-limit anonymous phone-account existence lookups to reduce number enumeration.
+create table if not exists private.phone_account_lookup_rate_limit (
+  ip_hash text primary key,
+  window_start timestamptz not null default now(),
+  attempts integer not null default 0
+);
+revoke all on table private.phone_account_lookup_rate_limit from public, anon, authenticated;
+create or replace function public.phone_account_exists(p_phone text)
+returns boolean language plpgsql volatile security definer set search_path = ''
+as $$
+declare v_headers jsonb; v_ip text; v_attempts integer;
+begin
+  begin v_headers:=coalesce(nullif(current_setting('request.headers',true),''),'{}')::jsonb;
+  exception when others then v_headers:='{}'::jsonb; end;
+  v_ip:=coalesce(v_headers->>'cf-connecting-ip',v_headers->>'x-real-ip',v_headers->>'x-forwarded-for');
+  if v_ip is not null then
+    insert into private.phone_account_lookup_rate_limit(ip_hash,window_start,attempts) values(md5(v_ip),now(),1)
+    on conflict(ip_hash) do update set
+      attempts=case when private.phone_account_lookup_rate_limit.window_start<now()-interval '1 hour' then 1 else private.phone_account_lookup_rate_limit.attempts+1 end,
+      window_start=case when private.phone_account_lookup_rate_limit.window_start<now()-interval '1 hour' then now() else private.phone_account_lookup_rate_limit.window_start end
+    returning attempts into v_attempts;
+    if v_attempts>60 then return false; end if;
+  end if;
+  return exists(select 1 from public.profiles p join auth.users u on u.id=p.id
+    where regexp_replace(coalesce(p.phone,''),'[^0-9]','','g')=regexp_replace(coalesce(p_phone,''),'[^0-9]','','g')
+      and (p.active=true or u.phone_confirmed_at is not null));
+end;
+$$;
+revoke all on function public.phone_account_exists(text) from public;
+grant execute on function public.phone_account_exists(text) to anon, authenticated;
