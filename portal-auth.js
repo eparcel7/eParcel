@@ -4,43 +4,100 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const $=id=>document.getElementById(id);
 let activeUser=null,activeProfile=null,activeRole=null,dbApi=null,authApi=null;
 function message(s,error=true){const el=$("pinLoginMessage");if(el){el.textContent=s;el.style.color=error?"#a32616":"#236b35";}}
-function loginView(){
+let phonePicker=null,authMode="login";
+function selectedPhoneDigits(){
+ const raw=phonePicker?.getNumber?.()||$("pinLoginMobile")?.value||"";
+ return raw.replace(/\\D/g,"");
+}
+function setAuthMode(mode){
+ authMode=mode;
+ $("authLoginTab")?.classList.toggle("active",mode==="login");
+ $("authRegisterTab")?.classList.toggle("active",mode==="register");
+ $("registerNameField").hidden=mode!=="register";
+ $("confirmPinField").hidden=mode!=="register";
+ $("pinLoginSubmit").textContent=mode==="login"?"Login securely":"Create customer account";
+ $("authIntro").textContent=mode==="login"?"Login using your registered mobile number and 6-digit PIN.":"Register with your name, mobile number and a 6-digit PIN. No OTP is sent.";
+ $("authNotice").textContent=mode==="login"?"Accounts and roles are assigned by eParcel Admin.":"New registrations are created as Customer accounts and remain pending until eParcel Admin activates them.";
+ message("",false);
+}
+<style>
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f3f3f1;padding:5px;border-radius:12px;margin:16px 0}
+.auth-tab{border:0;background:transparent;padding:11px;border-radius:9px;font-weight:850;cursor:pointer;color:#555}
+.auth-tab.active{background:#171717;color:#fff}
+.iti{width:100%;display:block}.iti input{width:100%!important;padding-top:13px!important;padding-bottom:13px!important}
+.iti__country-list{z-index:100!important;max-width:min(340px,80vw)}
+.portal-box [hidden]{display:none!important}
+</style>\nfunction loginView(){
  if(!box)return;
+ box.classList.remove("portal-dashboard");
  box.classList.add("portal-box");
  box.innerHTML=`<button class="close" id="loginClose" aria-label="Close">×</button>
  <div class="eyebrow">eParcel secure portal</div><h2>Welcome to eParcel.</h2>
- <p class="muted">Login using your registered mobile number and 6-digit PIN.</p>
+ <div class="auth-tabs"><button type="button" id="authLoginTab" class="auth-tab active">Login</button><button type="button" id="authRegisterTab" class="auth-tab">Register</button></div>
+ <p class="muted" id="authIntro">Login using your registered mobile number and 6-digit PIN.</p>
  <form id="pinLoginForm" autocomplete="on">
- <div class="field"><label for="pinLoginMobile">Mobile number</label><input id="pinLoginMobile" type="tel" inputmode="numeric" autocomplete="username" placeholder="10-digit mobile number" required></div>
+ <div class="field" id="registerNameField" hidden><label for="registerName">Full name</label><input id="registerName" type="text" autocomplete="name" maxlength="80" placeholder="Enter your full name"></div>
+ <div class="field"><label for="pinLoginMobile">Mobile number</label><input id="pinLoginMobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="Mobile number" required></div>
  <div class="field"><label for="pinLoginPin">6-digit PIN</label><input id="pinLoginPin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{6}" minlength="6" maxlength="6" required></div>
+ <div class="field" id="confirmPinField" hidden><label for="confirmPin">Confirm 6-digit PIN</label><input id="confirmPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" minlength="6" maxlength="6"></div>
  <p id="pinLoginMessage" role="status" aria-live="polite" style="font-size:13px;line-height:1.5;min-height:20px"></p>
  <button class="btn dark" id="pinLoginSubmit" type="submit" style="width:100%">Login securely</button></form>
- <div class="notice" style="margin-top:16px">Accounts and roles are assigned by eParcel Admin. Login uses your registered mobile number and 6-digit PIN.</div>`;
+ <div class="notice" id="authNotice" style="margin-top:16px">Accounts and roles are assigned by eParcel Admin.</div>`;
  $("loginClose").onclick=()=>modal.classList.remove("show");
+ $("authLoginTab").onclick=()=>setAuthMode("login");
+ $("authRegisterTab").onclick=()=>setAuthMode("register");
+ const mobile=$("pinLoginMobile");
+ if(window.intlTelInput){
+  phonePicker=window.intlTelInput(mobile,{initialCountry:"in",separateDialCode:true,nationalMode:false,preferredCountries:["in","ae","gb","us","ca","au"],utilsScript:"https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/build/js/utils.js"});
+ }else{phonePicker=null;}
  $("pinLoginForm").onsubmit=login;
+ setAuthMode("login");
 }
 async function login(e){
  e.preventDefault();
- const phone=$("pinLoginMobile").value.replace(/\D/g,"");
+ const phone=selectedPhoneDigits();
  const pin=$("pinLoginPin").value;
- if(phone.length<10||phone.length>15)return message("Registered mobile number check karein.");
- if(!/^\d{6}$/.test(pin))return message("PIN must contain exactly 6 digits.");
- const submit=$("pinLoginSubmit");submit.disabled=true;submit.textContent="Checking...";
+ if(phone.length<10||phone.length>15)return message("Please enter a valid mobile number with country code.");
+ if(!/^\\d{6}$/.test(pin))return message("PIN must contain exactly 6 digits.");
+ if(authMode==="register"){
+  const name=$("registerName").value.trim(),confirm=$("confirmPin").value;
+  if(name.length<2)return message("Please enter your full name.");
+  if(pin!==confirm)return message("PIN and confirm PIN do not match.");
+ }
+ const submit=$("pinLoginSubmit");submit.disabled=true;submit.textContent=authMode==="login"?"Checking...":"Creating account...";
  try{
   const fb=window.eParcelFirebase;if(!fb?.auth||!fb?.db)throw new Error("Firebase is not ready. Reload the page.");
-  const [{signInWithEmailAndPassword,signOut},{doc,getDoc,collection,query,where,getDocs,addDoc,updateDoc,serverTimestamp,orderBy,limit,setDoc}] = await Promise.all([
+  const [{signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut},{doc,getDoc,collection,query,where,getDocs,addDoc,updateDoc,serverTimestamp,orderBy,limit,setDoc}] = await Promise.all([
    import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js"),
    import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js")]);
   authApi={signOut};dbApi={doc,getDoc,collection,query,where,getDocs,addDoc,updateDoc,serverTimestamp,orderBy,limit,setDoc};
-  const cred=await signInWithEmailAndPassword(fb.auth,phone+"@login.eparcel.invalid",pin);
+  const identity=phone+"@login.eparcel.invalid";
+  if(authMode==="register"){
+   const cred=await createUserWithEmailAndPassword(fb.auth,identity,pin);
+   await setDoc(doc(fb.db,"Users",cred.user.uid),{
+    displayName:$("registerName").value.trim(),phone:"+"+phone,role:"customer",active:false,franchiseId:null,
+    createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+   });
+   await signOut(fb.auth);
+   $("pinLoginForm").reset();phonePicker?.setCountry?.("in");setAuthMode("login");
+   message("Registration submitted! Your Customer account is pending eParcel Admin approval. You can login after activation.",false);
+   return;
+  }
+  const cred=await signInWithEmailAndPassword(fb.auth,identity,pin);
   const snap=await getDoc(doc(fb.db,"Users",cred.user.uid));
   if(!snap.exists()){await signOut(fb.auth);throw new Error("Your Firebase Authentication account has no Users/"+cred.user.uid+" profile. Contact Admin.");}
   const profile=snap.data(),roles=["super_admin","franchise","customer","sales_executive"];
-  if(profile.active===false||!roles.includes(profile.role)){await signOut(fb.auth);throw new Error("Account inactive or role not assigned. Contact eParcel Admin.");}
+  if(profile.active===false||!roles.includes(profile.role)){await signOut(fb.auth);throw new Error("Your account is awaiting Admin activation or its role is not assigned. Contact eParcel Admin.");}
   activeUser=cred.user;activeProfile=profile;activeRole=profile.role;
   await dashboard();
- }catch(err){message(err.message||err.code||"Login failed.");console.error("eParcel portal:",err);}
- finally{const b=$("pinLoginSubmit");if(b){b.disabled=false;b.textContent="Login securely";}}
+ }catch(err){
+  let msg=err.message||err.code||"Authentication failed.";
+  if(err.code==="auth/email-already-in-use")msg="This mobile number is already registered. Please use Login.";
+  else if(err.code==="auth/invalid-credential")msg="Mobile number or 6-digit PIN is incorrect.";
+  else if(err.code==="auth/weak-password")msg="Please choose a 6-digit PIN.";
+  else if(err.code==="permission-denied")msg="Registration blocked by Firestore Rules. Publish the latest rules and try again.";
+  message(msg);console.error("eParcel portal:",err);
+ }finally{const b=$("pinLoginSubmit");if(b){b.disabled=false;b.textContent=authMode==="login"?"Login securely":"Create customer account";}}
 }
 const roleNames={super_admin:"Super Admin",franchise:"Franchise",customer:"Customer",sales_executive:"Sales Executive"};
 const roleIcons={super_admin:"👑",franchise:"🏢",customer:"👤",sales_executive:"🤝"};
