@@ -119,7 +119,7 @@ begin
   end if;
   return exists(select 1 from public.profiles p join auth.users u on u.id=p.id
     where regexp_replace(coalesce(p.phone,''),'[^0-9]','','g')=regexp_replace(coalesce(p_phone,''),'[^0-9]','','g')
-      and (p.active=true or u.phone_confirmed_at is not null));
+      and (p.active=true or (u.phone_confirmed_at is not null and coalesce(p.extra->>'phone_activated_at','')<>'')));
 end;
 $$;
 revoke all on function public.phone_account_exists(text) from public;
