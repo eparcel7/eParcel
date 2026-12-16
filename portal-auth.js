@@ -7,7 +7,7 @@ const date=v=>v?new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle
 const roles={super_admin:"Super Admin",franchise:"Franchise",customer:"Customer",sales_executive:"Sales Executive"};
 let user=null,profile=null,mode="phone",phonePicker=null,authDigits="",pendingName="",pendingPin="";
 function msg(el,s,bad=false){if(!el)return;el.hidden=false;el.textContent=s;el.style.color=bad?"#a32616":"#236b35";}
-function phone(){return (phonePicker?.getNumber?.()||$("authPhone")?.value||"").replace(/\\D/g,"");}
+function phone(){return (phonePicker?.getNumber?.()||$("authPhone")?.value||"").replace(/\D/g,"");}
 function authShell(){return '<button class="close" id="authClose">×</button><div class="eyebrow">eParcel secure portal</div><h2>WELCOME TO ePARCEL</h2>';}
 function renderAuth(){
  if(!box)return;
@@ -47,7 +47,7 @@ async function phoneContinue(e){
 }
 async function existingLogin(e){
  e.preventDefault();const pin=$("authPin").value,el=$("authMessage"),btn=$("authSubmit");
- if(!/^\\d{6}$/.test(pin))return msg(el,"MPIN MUST BE EXACTLY 6 DIGITS.",true);
+ if(!/^\d{6}$/.test(pin))return msg(el,"MPIN MUST BE EXACTLY 6 DIGITS.",true);
  btn.disabled=true;
  try{
   let result=await supabase.auth.signInWithPassword({phone:"+"+authDigits,password:pin});
@@ -62,7 +62,7 @@ async function existingLogin(e){
 async function beginSignup(e){
  e.preventDefault();const name=$("authName").value.trim().toUpperCase(),pin=$("authPin").value,confirm=$("authConfirm").value,el=$("authMessage"),btn=$("authSubmit");
  if(name.length<2)return msg(el,"PLEASE ENTER YOUR NAME.",true);
- if(!/^\\d{6}$/.test(pin))return msg(el,"MPIN MUST BE EXACTLY 6 DIGITS.",true);
+ if(!/^\d{6}$/.test(pin))return msg(el,"MPIN MUST BE EXACTLY 6 DIGITS.",true);
  if(pin!==confirm)return msg(el,"MPIN DOES NOT MATCH.",true);
  pendingName=name;pendingPin=pin;btn.disabled=true;
  try{
@@ -74,7 +74,7 @@ async function beginSignup(e){
 }
 async function verifySignup(e){
  e.preventDefault();const token=$("authOtp").value,el=$("authMessage"),btn=$("authSubmit");
- if(!/^\\d{6}$/.test(token))return msg(el,"ENTER THE 6-DIGIT OTP.",true);
+ if(!/^\d{6}$/.test(token))return msg(el,"ENTER THE 6-DIGIT OTP.",true);
  btn.disabled=true;
  try{
   const {data,error}=await supabase.auth.verifyOtp({phone:"+"+authDigits,token,type:"sms"});if(error)throw error;
