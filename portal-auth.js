@@ -60,7 +60,7 @@ async function existingLogin(e){
  finally{if($("authSubmit"))$("authSubmit").disabled=fasync function beginSignup(e){
  e.preventDefault();const name=$("authName").value.trim().toUpperCase(),pin=$("authPin").value,confirm=$("authConfirm").value,el=$("authMessage"),btn=$("authSubmit");
  if(name.length<2)return msg(el,"PLEASE ENTER YOUR NAME.",true);
- if(!/^\\d{6}$/.test(pin))return msg(el,"MPIN MUST BE EXACTLY 6 DIGITS.",true);
+ if(!/^\d{6}$/.test(pin))return msg(el,"MPIN MUST BE EXACTLY 6 DIGITS.",true);
  if(pin!==confirm)return msg(el,"MPIN DOES NOT MATCH.",true);
  btn.disabled=true;
  try{
