@@ -49,3 +49,8 @@ Without an SMS provider, existing MPIN sign-in can work, but new-account creatio
 ## Firebase
 
 The repository's Firebase client/config/functions have been removed. The Firebase cloud project itself is separate and has not been deleted. Keep it until Supabase production verification is complete.
+
+
+### Customer signup without SMS OTP
+
+New customer accounts use phone + MPIN signup without SMS verification. In Supabase Dashboard, enable Phone as an Auth provider and turn OFF **Confirm phone** so `signUp({ phone, password })` returns an active session without sending SMS. Unverified registrations are activated as Customer only; Super Admin and Franchise assignment still require a verified phone number. This lowers account-recovery assurance because phone ownership is not verified.
