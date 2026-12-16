@@ -52,7 +52,8 @@ service cloud.firestore {
       allow read: if canReadBooking(resource.data);
       allow create: if isAdmin()
         || (isFranchise() && request.resource.data.branchId == userDoc().franchiseId)
-        || (isSales() && request.resource.data.salesUid == request.auth.uid);
+        || (isSales() && request.resource.data.salesUid == request.auth.uid)
+        || (isCustomer() && request.resource.data.customerUid == request.auth.uid);
       allow update: if isAdmin()
         || (isFranchise() && resource.data.branchId == userDoc().franchiseId
             && request.resource.data.branchId == resource.data.branchId)
