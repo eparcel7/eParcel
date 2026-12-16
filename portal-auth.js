@@ -1,186 +1,173 @@
-const modal = document.getElementById("loginModal");
-const modalBox = modal?.querySelector(".modalbox");
-
-function showMessage(message, isError = true) {
-  const el = document.getElementById("pinLoginMessage");
-  if (!el) return;
-  el.textContent = message;
-  el.style.color = isError ? "#a32616" : "#236b35";
+const modal=document.getElementById("loginModal");
+const box=modal?.querySelector(".modalbox");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+let activeUser=null,activeProfile=null,activeRole=null,dbApi=null,authApi=null;
+function message(s,error=true){const el=$("pinLoginMessage");if(el){el.textContent=s;el.style.color=error?"#a32616":"#236b35";}}
+function loginView(){
+ if(!box)return;
+ box.classList.add("portal-box");
+ box.innerHTML=`<button class="close" id="loginClose" aria-label="Close">×</button>
+ <div class="eyebrow">eParcel secure portal</div><h2>Welcome to eParcel.</h2>
+ <p class="muted">Login using your registered mobile number and 6-digit PIN.</p>
+ <form id="pinLoginForm" autocomplete="on">
+ <div class="field"><label for="pinLoginMobile">Mobile number</label><input id="pinLoginMobile" type="tel" inputmode="numeric" autocomplete="username" placeholder="10-digit mobile number" required></div>
+ <div class="field"><label for="pinLoginPin">6-digit PIN</label><input id="pinLoginPin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{6}" minlength="6" maxlength="6" required></div>
+ <p id="pinLoginMessage" role="status" aria-live="polite" style="font-size:13px;line-height:1.5;min-height:20px"></p>
+ <button class="btn dark" id="pinLoginSubmit" type="submit" style="width:100%">Login securely</button></form>
+ <div class="notice" style="margin-top:16px">Accounts and roles are assigned by eParcel Admin. Login uses your registered mobile number and 6-digit PIN.</div>`;
+ $("loginClose").onclick=()=>modal.classList.remove("show");
+ $("pinLoginForm").onsubmit=login;
 }
-
-function loadPhonePicker() {
-  if (window.intlTelInput) return Promise.resolve(window.intlTelInput);
-  return new Promise((resolve, reject) => {
-    let css = document.querySelector('link[data-phone-picker-css]');
-    if (!css) {
-      css = document.createElement("link");
-      css.rel = "stylesheet";
-      css.href = "https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/dist/css/intlTelInput.min.css";
-      css.dataset.phonePickerCss = "true";
-      document.head.appendChild(css);
-    }
-    const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/dist/js/intlTelInput.min.js";
-    script.onload = () => window.intlTelInput ? resolve(window.intlTelInput) : reject(new Error("Phone picker did not initialize"));
-    script.onerror = () => reject(new Error("Phone picker library could not load"));
-    document.head.appendChild(script);
-  });
+async function login(e){
+ e.preventDefault();
+ const phone=$("pinLoginMobile").value.replace(/\D/g,"");
+ const pin=$("pinLoginPin").value;
+ if(phone.length<10||phone.length>15)return message("Registered mobile number check karein.");
+ if(!/^\d{6}$/.test(pin))return message("PIN must contain exactly 6 digits.");
+ const submit=$("pinLoginSubmit");submit.disabled=true;submit.textContent="Checking...";
+ try{
+  const fb=window.eParcelFirebase;if(!fb?.auth||!fb?.db)throw new Error("Firebase is not ready. Reload the page.");
+  const [{signInWithEmailAndPassword,signOut},{doc,getDoc,collection,query,where,getDocs,addDoc,updateDoc,serverTimestamp,orderBy,limit,setDoc}] = await Promise.all([
+   import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js"),
+   import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js")]);
+  authApi={signOut};dbApi={doc,getDoc,collection,query,where,getDocs,addDoc,updateDoc,serverTimestamp,orderBy,limit,setDoc};
+  const cred=await signInWithEmailAndPassword(fb.auth,phone+"@login.eparcel.invalid",pin);
+  const snap=await getDoc(doc(fb.db,"Users",cred.user.uid));
+  if(!snap.exists()){await signOut(fb.auth);throw new Error("Your Firebase Authentication account has no Users/"+cred.user.uid+" profile. Contact Admin.");}
+  const profile=snap.data(),roles=["super_admin","franchise","customer","sales_executive"];
+  if(profile.active===false||!roles.includes(profile.role)){await signOut(fb.auth);throw new Error("Account inactive or role not assigned. Contact eParcel Admin.");}
+  activeUser=cred.user;activeProfile=profile;activeRole=profile.role;
+  await dashboard();
+ }catch(err){message(err.message||err.code||"Login failed.");console.error("eParcel portal:",err);}
+ finally{const b=$("pinLoginSubmit");if(b){b.disabled=false;b.textContent="Login securely";}}
 }
-
-function renderLogin() {
-  if (!modalBox) return;
-  modalBox.innerHTML = `
-    <button class="close" id="pinLoginClose" aria-label="Close">×</button>
-    <div class="eyebrow">eParcel secure portal</div>
-    <h2 id="loginTitle">Welcome to eParcel.</h2>
-    <p class="muted">Login using your registered mobile number and 6-digit PIN.</p>
-    <form id="pinLoginForm" autocomplete="on">
-      <div class="field">
-        <label for="pinLoginMobile">Mobile number</label>
-        <input id="pinLoginMobile" type="tel" inputmode="numeric" autocomplete="username" maxlength="15" placeholder="10-digit mobile number" required>
-      </div>
-      <div class="field">
-        <label for="pinLoginPin">6-digit PIN</label>
-        <input id="pinLoginPin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="Enter 6-digit PIN" required>
-      </div>
-      <p id="pinLoginMessage" role="status" aria-live="polite" style="font-size:13px;line-height:1.5;min-height:20px"></p>
-      <button class="btn dark" id="pinLoginSubmit" type="submit" style="width:100%">Login securely</button>
-    </form>
-    <div class="notice" style="margin-top:16px">Access is created and assigned by eParcel Admin. New users cannot select their own role. If you need an account or have forgotten your PIN, contact eParcel Admin.</div>
-    <div class="portal-footer"><button class="btn outline" id="pinLoginCloseBottom" type="button">Close</button></div>
-  `;
-
-  const phoneInput = document.getElementById("pinLoginMobile");
-  const pickerStyle = document.createElement("style");
-  pickerStyle.textContent = ".iti{width:100%;display:block}.iti input{width:100%}";
-  document.head.appendChild(pickerStyle);
-  phoneInput.placeholder = "Mobile number (India +91)";
-  phoneInput.maxLength = 20;
-  const phonePickerPromise = loadPhonePicker().then((intlTelInput) => {
-    const picker = intlTelInput(phoneInput, {
-      initialCountry: "in",
-      preferredCountries: ["in"],
-      separateDialCode: true,
-      nationalMode: true,
-      allowDropdown: true,
-      countrySearch: true,
-      loadUtils: () => import("https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/dist/js/utils.js")
-    });
-    phoneInput.placeholder = "Enter mobile number";
-    return picker;
-  }).catch((error) => {
-    console.error("eParcel country picker load error:", error);
-    showMessage("Country list load nahi hui. Internet connection check karke page reload karein.");
-    return null;
-  });
-
-  const close = () => modal.classList.remove("show");
-  document.getElementById("pinLoginClose").addEventListener("click", close);
-  document.getElementById("pinLoginCloseBottom").addEventListener("click", close);
-
-  document.getElementById("pinLoginForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const phoneValue = document.getElementById("pinLoginMobile").value.trim();
-    let mobile = "";
-    try {
-      const phoneIti = await phonePickerPromise;
-      if (!phoneIti) return showMessage("Country code selector load nahi hua. Page reload karein.");
-      if (phoneIti.promise) await phoneIti.promise;
-      mobile = phoneIti.getNumber().replace(/\D/g, "");
-    } catch (phoneError) {
-      console.error("Phone number parsing error:", phoneError);
-      return showMessage("Mobile number aur country code check karein.");
-    }
-    const pin = document.getElementById("pinLoginPin").value;
-    const submit = document.getElementById("pinLoginSubmit");
-    if (!mobile || mobile.length < 7 || mobile.length > 15) return showMessage("Please enter a valid international mobile number.");
-    if (!/^\d{6}$/.test(pin)) return showMessage("PIN must contain exactly 6 digits.");
-
-    const firebase = window.eParcelFirebase;
-    if (!firebase?.auth || !firebase?.db) {
-      return showMessage("Secure login is not ready yet. Please try again in a moment.");
-    }
-
-    submit.disabled = true;
-    submit.textContent = "Checking...";
-    showMessage("", false);
-    try {
-      const [{ signInWithEmailAndPassword, signOut }, { doc, getDoc }] = await Promise.all([
-        import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js"),
-        import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js")
-      ]);
-      const internalLoginId = mobile + "@login.eparcel.invalid";
-      const credential = await signInWithEmailAndPassword(firebase.auth, internalLoginId, pin);
-      const profileSnap = await getDoc(doc(firebase.db, "Users", credential.user.uid));
-      if (!profileSnap.exists()) {
-        console.error("eParcel profile document missing:", {
-          projectId: firebase.app?.options?.projectId || "unknown",
-          uid: credential.user.uid,
-          expectedPath: "Users/" + credential.user.uid
-        });
-        await signOut(firebase.auth);
-        showMessage("Profile missing in Firebase project " + (firebase.app?.options?.projectId || "unknown") + ". Signed-in UID: " + credential.user.uid + ". Firestore path required: Users/" + credential.user.uid + ".");
-        return;
-      }
-
-      const profile = profileSnap.data();
-      const roleLabels = {
-        super_admin: "Super Admin",
-        franchise: "Franchise",
-        customer: "Customer",
-        sales_executive: "Sales Executive"
-      };
-      if (profile.active === false) {
-        await signOut(firebase.auth);
-        showMessage("Your account is inactive. Please contact eParcel Admin.");
-        return;
-      }
-
-      const roleLabel = roleLabels[profile.role];
-      if (!roleLabel) {
-        await signOut(firebase.auth);
-        showMessage("Your account role is not valid. Please contact eParcel Admin.");
-        return;
-      }
-
-      modalBox.innerHTML = `
-        <div class="eyebrow">eParcel secure portal</div>
-        <h2>Login successful</h2>
-        <p class="muted">Welcome ${String(profile.displayName || roleLabel).replace(/[&<>"]/g, "")}.</p>
-        <div class="portal-status"><span>VERIFIED ROLE</span> ${roleLabel}</div>
-        <div class="notice">Your account is authenticated. Role-based dashboard and private booking features will be enabled after their access modules and Firestore rules are tested.</div>
-        <div class="portal-footer"><button class="btn dark" id="pinLogout" type="button">Logout</button><button class="btn outline" id="pinDone" type="button">Close</button></div>
-      `;
-      document.getElementById("pinLogout").addEventListener("click", async () => {
-        await signOut(firebase.auth);
-        close();
-        renderLogin();
-      });
-      document.getElementById("pinDone").addEventListener("click", close);
-    } catch (error) {
-      const code = error?.code || "";
-      if (["auth/invalid-credential", "auth/user-not-found", "auth/wrong-password"].includes(code)) {
-        showMessage("Mobile number ya PIN galat hai, ya account abhi create nahi hua.");
-      } else if (code === "auth/too-many-requests") {
-        showMessage("Bahut attempts ho gaye. Thodi der baad dobara try karein.");
-      } else {
-        const safeCode = code || "unknown-error";
-        showMessage("Login error: " + safeCode + ". Screenshot bhejein; PIN share na karein.");
-        console.error("eParcel login error:", code, error);
-      }
-    } finally {
-      const currentSubmit = document.getElementById("pinLoginSubmit");
-      if (currentSubmit) {
-        currentSubmit.disabled = false;
-        currentSubmit.textContent = "Login securely";
-      }
-    }
-  });
+const roleNames={super_admin:"Super Admin",franchise:"Franchise",customer:"Customer",sales_executive:"Sales Executive"};
+const roleIcons={super_admin:"👑",franchise:"🏢",customer:"👤",sales_executive:"🤝"};
+function allowedSections(){return activeRole==="super_admin"?["overview","bookings","users","rates","customers","tracking","ledger"]:activeRole==="franchise"?["overview","bookings","customers","tracking","ledger"]:activeRole==="sales_executive"?["overview","bookings","tracking"]:["overview","bookings","tracking","ledger"];}
+function dashShell(){
+ const sections=allowedSections(),names={overview:"Overview",bookings:"Bookings",users:"Team & roles",rates:"Rate master",customers:"Customers",tracking:"Tracking",ledger:"Ledger"};
+ box.classList.add("portal-box");box.classList.add("portal-dashboard");
+ box.innerHTML=`<style>
+ .portal-dashboard{max-width:1180px!important;width:min(1180px,96vw)!important;padding:0!important;overflow:hidden!important}
+ .pd-head{display:flex;align-items:center;justify-content:space-between;padding:17px 22px;background:#171717;color:#fff;gap:12px}
+ .pd-brand{font-weight:950;letter-spacing:.08em}.pd-head small{color:#ffc800;display:block;font-size:10px;letter-spacing:.14em}
+ .pd-user{font-size:12px;text-align:right}.pd-user b{display:block;color:#ffc800}
+ .pd-layout{display:grid;grid-template-columns:205px 1fr;min-height:610px;max-height:calc(90vh - 65px)}
+ .pd-side{background:#f5f5f2;padding:17px 12px;border-right:1px solid #e5e5e5}
+ .pd-nav{width:100%;border:0;background:transparent;text-align:left;padding:12px;border-radius:10px;font-weight:750;margin:3px 0;cursor:pointer}
+ .pd-nav.active,.pd-nav:hover{background:#ffe58a}
+ .pd-main{padding:22px;overflow:auto;background:#fafaf8}
+ .pd-title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+ .pd-title h2{margin:0;font-size:26px}.pd-muted{color:#747474;font-size:13px}
+ .pd-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+ .pd-card{background:#fff;border:1px solid #e8e8e8;border-radius:14px;padding:16px;min-width:0}
+ .pd-card small{display:block;color:#777;font-weight:700}.pd-card strong{display:block;font-size:27px;margin-top:7px}
+ .pd-table-wrap{overflow:auto;background:#fff;border:1px solid #e8e8e8;border-radius:13px}
+ .pd-table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
+ .pd-table th,.pd-table td{padding:12px;text-align:left;border-bottom:1px solid #eee}
+ .pd-table th{background:#f7f7f4;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+ .pd-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:#fff;border:1px solid #e8e8e8;border-radius:14px;padding:17px;margin-bottom:17px}
+ .pd-form .field{margin:0}.pd-form .wide{grid-column:1/-1}
+ .pd-form input,.pd-form select{width:100%;padding:11px;border:1px solid #ddd;border-radius:9px}
+ .pd-btn{border:0;border-radius:9px;background:#171717;color:#fff;padding:10px 14px;font-weight:800;cursor:pointer}
+ .pd-btn.alt{background:#ffc800;color:#171717}.pd-btn:disabled{opacity:.5}
+ .pd-status{padding:5px 8px;border-radius:99px;background:#fff0bd;font-weight:800}
+ .pd-note{padding:12px;border-radius:10px;background:#fff4cd;border:1px solid #efd16a;font-size:12px;line-height:1.5;margin:12px 0}
+ .pd-empty{padding:28px;text-align:center;color:#777}
+ @media(max-width:720px){.pd-layout{grid-template-columns:1fr;max-height:calc(90vh - 60px)}.pd-side{display:flex;overflow:auto;padding:8px;gap:5px;border-right:0;border-bottom:1px solid #ddd}.pd-nav{white-space:nowrap;width:auto;margin:0}.pd-main{padding:14px}.pd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pd-form{grid-template-columns:1fr}.pd-form .wide{grid-column:auto}.pd-user{display:none}}
+ </style>
+ <div class="pd-head"><div class="pd-brand"><small>INTERNATIONAL COURIER SERVICES</small>ePARCEL PORTAL</div><div class="pd-user"><b>${esc(activeProfile.displayName||roleNames[activeRole])}</b>${esc(roleNames[activeRole])}</div><button class="btn light" id="pdLogout">Logout</button></div>
+ <div class="pd-layout"><aside class="pd-side">${sections.map(s=>`<button class="pd-nav ${s==="overview"?"active":""}" data-page="${s}">${({overview:"📊",bookings:"📦",users:"👥",rates:"💰",customers:"🏢",tracking:"🧭",ledger:"🧾"})[s]} ${names[s]}</button>`).join("")}</aside>
+ <main class="pd-main" id="pdContent"><div class="pd-empty">Loading your secure dashboard…</div></main></div>`;
+ $("pdLogout").onclick=logout;
+ box.querySelectorAll(".pd-nav").forEach(b=>b.onclick=()=>{box.querySelectorAll(".pd-nav").forEach(x=>x.classList.toggle("active",x===b));loadPage(b.dataset.page);});
 }
-
-if (modalBox) {
-  renderLogin();
-  window.addEventListener("eparcel-firebase-ready", () => {
-    console.info("eParcel PIN login is connected to Firebase Authentication.");
-  });
+async function getDocsFor(path,filters=[]){
+ const {collection,query,where,getDocs}=dbApi,fb=window.eParcelFirebase;
+ const constraints=filters.map(([field,op,val])=>where(field,op,val));
+ const q=constraints.length?query(collection(fb.db,path),...constraints):collection(fb.db,path);
+ const snap=await getDocs(q);return snap.docs.map(d=>({id:d.id,...d.data()}));
 }
+function bookingFilters(){
+ if(activeRole==="franchise")return [["branchId","==",activeProfile.franchiseId]];
+ if(activeRole==="sales_executive")return [["salesUid","==",activeUser.uid]];
+ if(activeRole==="customer")return [["customerUid","==",activeUser.uid]];
+ return [];
+}
+function money(v){return "₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});}
+function dateText(v){try{return v?.toDate?v.toDate().toLocaleDateString("en-IN"):v?new Date(v).toLocaleDateString("en-IN"):"—";}catch{return "—";}}
+async function dashboard(){dashShell();await loadPage("overview");}
+async function loadPage(page){
+ const host=$("pdContent");host.innerHTML='<div class="pd-empty">Loading…</div>';
+ try{
+  if(page==="overview")return await overview(host);
+  if(page==="bookings")return await bookings(host);
+  if(page==="users")return await usersPage(host);
+  if(page==="rates")return await ratesPage(host);
+  if(page==="customers")return await customersPage(host);
+  if(page==="tracking")return await trackingPage(host);
+  if(page==="ledger")return await ledgerPage(host);
+ }catch(err){host.innerHTML=`<div class="pd-note">Data load nahi hua: ${esc(err.message||err.code)}. Firestore Rules aur collection names verify karne honge.</div>`;}
+}
+async function overview(host){
+ const rows=await getDocsFor("bookings",bookingFilters());
+ const open=rows.filter(x=>!["Delivered","Cancelled"].includes(x.status)).length;
+ const delivered=rows.filter(x=>x.status==="Delivered").length;
+ host.innerHTML=`<div class="pd-title"><div><h2>Dashboard overview</h2><div class="pd-muted">Welcome back, ${esc(activeProfile.displayName||roleNames[activeRole])}.</div></div><button class="pd-btn alt" id="newBookingJump">+ New booking</button></div>
+ <div class="pd-grid"><div class="pd-card"><small>Total visible bookings</small><strong>${rows.length}</strong></div><div class="pd-card"><small>In progress</small><strong>${open}</strong></div><div class="pd-card"><small>Delivered</small><strong>${delivered}</strong></div><div class="pd-card"><small>Role</small><strong style="font-size:17px">${esc(roleNames[activeRole])}</strong></div></div>
+ <div class="pd-card"><b>Recent bookings</b><p class="pd-muted">Latest records available to your account.</p>${tableBookings(rows.slice().sort((a,b)=>String(b.createdAt?.seconds||0).localeCompare(String(a.createdAt?.seconds||0))).slice(0,8))}</div>
+ <div class="pd-note">This portal reads and writes new portal records in Firebase Firestore. Existing Google Sheets/AppSheet booking records are not modified or automatically imported by this release.</div>`;
+ $("newBookingJump").onclick=()=>{box.querySelector('[data-page="bookings"]')?.click();};
+}
+function tableBookings(rows){
+ if(!rows.length)return '<div class="pd-empty">No bookings found for this account yet.</div>';
+ return '<div class="pd-table-wrap"><table class="pd-table"><thead><tr><th>Booking ID</th><th>Customer / Shipper</th><th>Destination</th><th>Weight</th><th>Status</th><th>Date</th></tr></thead><tbody>'+rows.map(x=>`<tr><td>${esc(x.awb||x.id)}</td><td>${esc(x.shipperName||x.customerName||"—")}</td><td>${esc(x.destinationCountry||"—")}</td><td>${esc(x.weightKg||"—")} kg</td><td><span class="pd-status">${esc(x.status||"Booked")}</span></td><td>${dateText(x.createdAt)}</td></tr>`).join("")+'</tbody></table></div>';
+}
+async function bookings(host){
+ const rows=await getDocsFor("bookings",bookingFilters());
+ const canCreate=["super_admin","franchise","sales_executive","customer"].includes(activeRole);
+ host.innerHTML=`<div class="pd-title"><div><h2>Bookings</h2><div class="pd-muted">Create and view shipments permitted for your role.</div></div></div>
+ ${canCreate?`<form class="pd-form" id="newBooking"><div class="field"><label>Shipper name *</label><input name="shipperName" required></div><div class="field"><label>Shipper mobile *</label><input name="shipperMobile" required inputmode="tel"></div><div class="field"><label>Destination country *</label><input name="destinationCountry" required></div><div class="field"><label>Weight (KG) *</label><input name="weightKg" required type="number" min=".1" step=".1"></div><div class="field wide"><label>Parcel details</label><input name="parcelDetails" placeholder="Documents, clothes, gifts etc."></div><div class="wide"><button class="pd-btn" type="submit">Save booking</button><span id="bookingFeedback" class="pd-muted"></span></div></form>`:''}
+ <div class="pd-card"><b>Booking register</b><p class="pd-muted">${rows.length} record(s) visible</p>${tableBookings(rows)}</div>`;
+ const form=$("newBooking");if(form)form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector("button"),fd=new FormData(form);b.disabled=true;
+ try{const record={shipperName:String(fd.get("shipperName")).trim(),shipperMobile:String(fd.get("shipperMobile")).trim(),destinationCountry:String(fd.get("destinationCountry")).trim(),weightKg:Number(fd.get("weightKg")),parcelDetails:String(fd.get("parcelDetails")||"").trim(),status:"Booked",customerUid:activeRole==="customer"?activeUser.uid:null,branchId:activeProfile.franchiseId||null,salesUid:activeRole==="sales_executive"?activeUser.uid:(activeProfile.salesUid||null),createdBy:activeUser.uid,createdAt:dbApi.serverTimestamp(),updatedAt:dbApi.serverTimestamp()};
+ await dbApi.addDoc(dbApi.collection(window.eParcelFirebase.db,"bookings"),record);form.reset();$("bookingFeedback").textContent="Saved successfully.";await bookings(host);
+ }catch(err){$("bookingFeedback").textContent="Save failed: "+(err.message||err.code);}finally{b.disabled=false;}};
+}
+async function usersPage(host){
+ if(activeRole!=="super_admin")throw new Error("Admin only.");
+ const rows=await getDocsFor("Users");
+ host.innerHTML=`<div class="pd-title"><div><h2>Team & role access</h2><div class="pd-muted">Assign a profile to an existing Firebase Authentication UID.</div></div></div>
+ <form class="pd-form" id="userForm"><div class="field"><label>Firebase Auth UID *</label><input name="uid" required></div><div class="field"><label>Display name *</label><input name="displayName" required></div><div class="field"><label>Mobile number *</label><input name="phone" required></div><div class="field"><label>Role *</label><select name="role"><option value="franchise">Franchise</option><option value="sales_executive">Sales Executive</option><option value="customer">Customer</option><option value="super_admin">Super Admin</option></select></div><div class="field"><label>Franchise ID (if franchise)</label><input name="franchiseId"></div><div class="field"><label>Active</label><select name="active"><option value="true">Active</option><option value="false">Inactive</option></select></div><div class="wide"><button class="pd-btn">Save / update role profile</button><span id="userFeedback" class="pd-muted"></span></div></form>
+ <div class="pd-note">Security: this form does not create Auth accounts or PINs. Create the user's Firebase Authentication account securely first, then paste its UID here. Never share PINs.</div>
+ <div class="pd-card"><b>Registered profiles</b><div class="pd-table-wrap"><table class="pd-table"><thead><tr><th>Name</th><th>Mobile</th><th>Role</th><th>Active</th><th>UID</th></tr></thead><tbody>${rows.map(u=>`<tr><td>${esc(u.displayName)}</td><td>${esc(u.phone)}</td><td>${esc(roleNames[u.role]||u.role)}</td><td>${u.active===false?"No":"Yes"}</td><td>${esc(u.id)}</td></tr>`).join("")}</tbody></table></div></div>`;
+ $("userForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget),uid=String(f.get("uid")).trim();try{await dbApi.setDoc(dbApi.doc(window.eParcelFirebase.db,"Users",uid),{displayName:String(f.get("displayName")).trim(),phone:String(f.get("phone")).trim(),role:String(f.get("role")),franchiseId:String(f.get("franchiseId")||"").trim()||null,active:f.get("active")==="true",updatedAt:dbApi.serverTimestamp()},{merge:true});$("userFeedback").textContent="Profile saved.";await usersPage(host);}catch(err){$("userFeedback").textContent=err.message||err.code;}};
+}
+async function ratesPage(host){
+ const rows=await getDocsFor("rateMaster");
+ host.innerHTML=`<div class="pd-title"><div><h2>Rate master</h2><div class="pd-muted">Manage rate rows used for quotations.</div></div></div>
+ <form class="pd-form" id="rateForm"><div class="field"><label>Country *</label><input name="country" required></div><div class="field"><label>Carrier / service *</label><input name="carrier" required></div><div class="field"><label>Minimum weight (KG) *</label><input name="minKg" type="number" min="0" step=".1" required></div><div class="field"><label>Maximum weight (KG) *</label><input name="maxKg" type="number" min=".1" step=".1" required></div><div class="field"><label>Rate (₹) *</label><input name="rate" type="number" min="0" step=".01" required></div><div class="field"><label>Active</label><select name="active"><option value="true">Yes</option><option value="false">No</option></select></div><div class="wide"><button class="pd-btn">Add rate row</button><span id="rateFeedback" class="pd-muted"></span></div></form>
+ <div class="pd-card"><b>Current rate rows</b><div class="pd-table-wrap"><table class="pd-table"><thead><tr><th>Country</th><th>Carrier</th><th>Weight slab</th><th>Rate</th><th>Active</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.country)}</td><td>${esc(r.carrier)}</td><td>${esc(r.minKg)}–${esc(r.maxKg)} kg</td><td>${money(r.rate)}</td><td>${r.active===false?"No":"Yes"}</td></tr>`).join("")}</tbody></table></div></div>`;
+ $("rateForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await dbApi.addDoc(dbApi.collection(window.eParcelFirebase.db,"rateMaster"),{country:String(f.get("country")).trim(),carrier:String(f.get("carrier")).trim(),minKg:Number(f.get("minKg")),maxKg:Number(f.get("maxKg")),rate:Number(f.get("rate")),active:f.get("active")==="true",createdAt:dbApi.serverTimestamp()});$("rateFeedback").textContent="Rate saved.";await ratesPage(host);}catch(err){$("rateFeedback").textContent=err.message||err.code;}};
+}
+async function customersPage(host){
+ let rows=[];
+ if(activeRole==="super_admin")rows=await getDocsFor("customers");
+ else if(activeRole==="franchise")rows=await getDocsFor("customers",[["franchiseId","==",activeProfile.franchiseId]]);
+ host.innerHTML=`<div class="pd-title"><div><h2>Customers</h2><div class="pd-muted">Customer records visible to your role.</div></div></div><div class="pd-card"><div class="pd-table-wrap"><table class="pd-table"><thead><tr><th>Name</th><th>Mobile</th><th>Franchise</th><th>Customer UID</th></tr></thead><tbody>${rows.map(c=>`<tr><td>${esc(c.name||c.displayName)}</td><td>${esc(c.mobile||c.phone)}</td><td>${esc(c.franchiseId||"—")}</td><td>${esc(c.authUid||c.id)}</td></tr>`).join("")}</tbody></table></div>${rows.length?"":'<div class="pd-empty">No customer records found.</div>'}</div>`;
+}
+async function trackingPage(host){
+ const rows=await getDocsFor("bookings",bookingFilters());
+ host.innerHTML=`<div class="pd-title"><div><h2>Shipment tracking</h2><div class="pd-muted">Add internal tracking events to a booking.</div></div></div>
+ <form class="pd-form" id="trackingForm"><div class="field"><label>Booking document ID / AWB *</label><input name="bookingId" required></div><div class="field"><label>Status *</label><select name="status"><option>Booked</option><option>Picked Up</option><option>In Transit</option><option>Customs Clearance</option><option>Out for Delivery</option><option>Delivered</option><option>On Hold</option></select></div><div class="field wide"><label>Update / location *</label><input name="description" required></div><div class="wide"><button class="pd-btn">Save tracking event</button><span id="trackingFeedback" class="pd-muted"></span></div></form>
+ <div class="pd-card"><b>Recent visible shipments</b>${tableBookings(rows)}</div><div class="pd-note">Live carrier API tracking is not connected. These are manual portal status updates only.</div>`;
+ $("trackingForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await dbApi.addDoc(dbApi.collection(window.eParcelFirebase.db,"trackingEvents"),{bookingId:String(f.get("bookingId")).trim(),status:String(f.get("status")),description:String(f.get("description")).trim(),createdBy:activeUser.uid,createdAt:dbApi.serverTimestamp()});$("trackingFeedback").textContent="Tracking event saved.";}catch(err){$("trackingFeedback").textContent=err.message||err.code;}};
+}
+async function ledgerPage(host){
+ const filters=activeRole==="customer"?[["customerUid","==",activeUser.uid]]:activeRole==="franchise"?[["franchiseId","==",activeProfile.franchiseId]]:[];
+ const rows=await getDocsFor("ledgerEntries",filters);
+ host.innerHTML=`<div class="pd-title"><div><h2>Ledger & payments</h2><div class="pd-muted">Read-only account entries for now.</div></div></div><div class="pd-card"><div class="pd-table-wrap"><table class="pd-table"><thead><tr><th>Date</th><th>Type</th><th>Reference</th><th>Description</th><th>Amount</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${dateText(x.createdAt)}</td><td>${esc(x.type||"—")}</td><td>${esc(x.reference||x.bookingId||"—")}</td><td>${esc(x.description||"—")}</td><td>${money(x.amount)}</td></tr>`).join("")}</tbody></table></div>${rows.length?"":'<div class="pd-empty">No ledger entries found.</div>'}</div><div class="pd-note">Ledger entries are read-only in this release; no payment is collected or marked paid here.</div>`;
+}
+async function logout(){try{await authApi?.signOut(window.eParcelFirebase.auth);}finally{activeUser=null;activeProfile=null;activeRole=null;loginView();}}
+if(modal&&box){loginView();window.addEventListener("eparcel-firebase-ready",()=>console.info("eParcel Firebase ready."));}
