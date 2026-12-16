@@ -18,7 +18,7 @@ function renderAuth(){
  }else if(mode==="login"){
   body='<p class="muted">WELCOME BACK. ENTER YOUR 6-DIGIT MPIN.</p><form id="authForm"><div class="field"><label>MOBILE NUMBER</label><input value="'+esc("+"+authDigits)+'" disabled></div><div class="field"><label>MPIN</label><input id="authPin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="current-password" required></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">LOGIN TO DASHBOARD</button></form><button class="auth-tab" id="forgotPin" type="button">FORGOT MPIN? CONTACT ADMIN</button><button class="auth-tab" id="backPhone" type="button">CHANGE NUMBER</button>';
  }else if(mode==="new"){
-  body='<p class="muted">NEW CUSTOMER? CREATE YOUR ACCOUNT.</p><form id="authForm"><div class="field"><label>MOBILE NUMBER</label><input value="'+esc("+"+authDigits)+'" disabled></div><div class="field"><label>YOUR NAME</label><input id="authName" maxlength="80" required autocomplete="name"></div><div class="field"><label>CREATE 6-DIGIT MPIN</label><input id="authPin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="new-password"></div><div class="field"><label>CONFIRM MPIN</label><input id="authConfirm" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="new-password"></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">VERIFY NUMBER & CREATE ACCOUNT</button></form><button class="auth-tab" id="backPhone" type="button">CHANGE NUMBER</button><div class="notice">MOBILE OTP VERIFICATION IS REQUIRED TO PROTECT YOUR ACCOUNT.</div>';
+  body='<p class="muted">NEW CUSTOMER? CREATE YOUR ACCOUNT.</p><form id="authForm"><div class="field"><label>MOBILE NUMBER</label><input value="'+esc("+"+authDigits)+'" disabled></div><div class="field"><label>YOUR NAME</label><input id="authName" maxlength="80" required autocomplete="name"></div><div class="field"><label>CREATE 6-DIGIT MPIN</label><input id="authPin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="new-password"></div><div class="field"><label>CONFIRM MPIN</label><input id="authConfirm" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="new-password"></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">CREATE ACCOUNT & LOGIN</button></form><button class="auth-tab" id="backPhone" type="button">CHANGE NUMBER</button><div class="notice">ACCOUNT ACCESS IS PROTECTED BY YOUR 6-DIGIT MPIN. USE YOUR OWN MOBILE NUMBER.</div>';
  }else{
   body='<p class="muted">ENTER THE SMS OTP SENT TO '+esc("+"+authDigits)+'.</p><form id="authForm"><div class="field"><label>6-DIGIT OTP</label><input id="authOtp" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="one-time-code"></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">VERIFY & OPEN DASHBOARD</button></form><button class="auth-tab" id="backPhone" type="button">CANCEL</button>';
  }
@@ -57,33 +57,21 @@ async function existingLogin(e){
   if(!p.active||!roles[p.role]){await supabase.auth.signOut();throw Error("ACCOUNT INACTIVE. PLEASE CONTACT ADMIN.");}
   user=result.data.user;profile=p;await dashboard();
  }catch(err){msg(el,err.message||"LOGIN FAILED.",true);}
- finally{if($("authSubmit"))$("authSubmit").disabled=false;}
-}
-async function beginSignup(e){
+ finally{if($("authSubmit"))$("authSubmit").disabled=fasync function beginSignup(e){
  e.preventDefault();const name=$("authName").value.trim().toUpperCase(),pin=$("authPin").value,confirm=$("authConfirm").value,el=$("authMessage"),btn=$("authSubmit");
  if(name.length<2)return msg(el,"PLEASE ENTER YOUR NAME.",true);
- if(!/^\d{6}$/.test(pin))return msg(el,"MPIN MUST BE EXACTLY 6 DIGITS.",true);
+ if(!/^\\d{6}$/.test(pin))return msg(el,"MPIN MUST BE EXACTLY 6 DIGITS.",true);
  if(pin!==confirm)return msg(el,"MPIN DOES NOT MATCH.",true);
- pendingName=name;pendingPin=pin;btn.disabled=true;
- try{
-  const {error}=await supabase.auth.signInWithOtp({phone:"+"+authDigits,options:{shouldCreateUser:true,data:{display_name:pendingName}}});
-  if(error)throw error;
-  mode="otp";renderAuth();
- }catch(err){msg(el,"OTP COULD NOT BE SENT. ENABLE SUPABASE PHONE AUTH AND CONFIGURE AN SMS PROVIDER. "+(err.message||""),true);}
- finally{if($("authSubmit"))$("authSubmit").disabled=false;}
-}
-async function verifySignup(e){
- e.preventDefault();const token=$("authOtp").value,el=$("authMessage"),btn=$("authSubmit");
- if(!/^\d{6}$/.test(token))return msg(el,"ENTER THE 6-DIGIT OTP.",true);
  btn.disabled=true;
  try{
-  const {data,error}=await supabase.auth.verifyOtp({phone:"+"+authDigits,token,type:"sms"});if(error)throw error;
-  const {data:u,error:ue}=await supabase.auth.updateUser({password:pendingPin,data:{display_name:pendingName,phone:"+"+authDigits}});if(ue)throw ue;
-  const {error:ae}=await supabase.rpc("activate_verified_phone_profile",{p_display_name:pendingName});if(ae)throw ae;
-  const {data:p,error:pe}=await supabase.from("profiles").select("*").eq("id",u.user.id).single();if(pe)throw pe;
+  const {data,error}=await supabase.auth.signUp({phone:"+"+authDigits,password:pin,options:{data:{display_name:name}}});
+  if(error)throw error;
+  if(!data.session||!data.user)throw Error("PHONE CONFIRMATION IS STILL ENABLED. ADMIN MUST TURN OFF PHONE CONFIRMATION IN SUPABASE AUTH SETTINGS.");
+  const {error:ae}=await supabase.rpc("activate_verified_phone_profile",{p_display_name:name});if(ae)throw ae;
+  const {data:p,error:pe}=await supabase.from("profiles").select("*").eq("id",data.user.id).single();if(pe)throw pe;
   if(!p.active||!roles[p.role])throw Error("ACCOUNT IS NOT ACTIVE. CONTACT ADMIN.");
-  user=u.user;profile=p;pendingPin="";await dashboard();
- }catch(err){msg(el,err.message||"VERIFICATION FAILED.",true);}
+  user=data.user;profile=p;await dashboard();
+ }catch(err){msg(el,err.message||"ACCOUNT CREATION FAILED.",true);}
  finally{if($("authSubmit"))$("authSubmit").disabled=false;}
 }
 function logout(){supabase.auth.signOut().finally(()=>{user=null;profile=null;mode="phone";authDigits="";renderAuth();modal.classList.add("show");});}
