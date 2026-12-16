@@ -1,0 +1,71 @@
+-- Role activation happens only after Supabase Auth confirms the phone OTP.
+-- Existing disabled accounts cannot reactivate themselves through this function.
+
+create or replace function private.handle_new_eparcel_user()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare v_phone text; v_name text;
+begin
+  v_phone := regexp_replace(coalesce(new.phone, ''), '[^0-9]', '', 'g');
+  v_name := upper(coalesce(new.raw_user_meta_data ->> 'display_name', ''));
+  insert into public.profiles(id,display_name,phone,role,active,updated_at)
+  values(new.id,v_name,case when v_phone='' then null else '+'||v_phone end,'customer',false,now())
+  on conflict(id) do nothing;
+  return new;
+end;
+$$;
+
+create or replace function public.phone_account_exists(p_phone text)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles p join auth.users u on u.id=p.id
+    where regexp_replace(coalesce(p.phone,''), '[^0-9]', '', 'g')
+        = regexp_replace(coalesce(p_phone,''), '[^0-9]', '', 'g')
+      and (p.active=true or u.phone_confirmed_at is not null)
+  );
+$$;
+revoke all on function public.phone_account_exists(text) from public;
+grant execute on function public.phone_account_exists(text) to anon, authenticated;
+
+create or replace function public.activate_verified_phone_profile(p_display_name text)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_phone text;
+  v_digits text;
+  v_role text := 'customer';
+  v_franchise_id text := null;
+  v_extra jsonb;
+  v_active boolean;
+begin
+  if v_uid is null then raise exception 'Sign in required.'; end if;
+  select u.phone into v_phone from auth.users u
+  where u.id=v_uid and u.phone_confirmed_at is not null;
+  if v_phone is null then raise exception 'Verify your mobile number with SMS OTP first.'; end if;
+  v_digits := regexp_replace(v_phone, '[^0-9]', '', 'g');
+  if length(v_digits)<10 or length(v_digits)>15 then raise exception 'Verified mobile number is invalid.'; end if;
+  select p.extra,p.active into v_extra,v_active from public.profiles p where p.id=v_uid;
+  if not found then raise exception 'Account profile was not created. Please contact admin.'; end if;
+  if coalesce(v_extra->>'phone_activated_at','')<>'' and v_active=false then
+    raise exception 'This account is disabled. Please contact eParcel Admin.';
+  end if;
+  if v_digits='918128558182' then
+    v_role:='super_admin';
+  else
+    select f.id into v_franchise_id from public.franchises f
+    where f.active=true and right(regexp_replace(coalesce(f.phone,''),'[^0-9]','','g'),10)=right(v_digits,10)
+    limit 1;
+    if v_franchise_id is not null then v_role:='franchise'; end if;
+  end if;
+  update public.profiles
+  set display_name=upper(trim(coalesce(p_display_name,''))),
+      phone='+'||v_digits,role=v_role,active=true,franchise_id=v_franchise_id,
+      extra=jsonb_set(coalesce(extra,'{}'::jsonb),'{phone_activated_at}',to_jsonb(now()::text),true),
+      updated_at=now()
+  where id=v_uid;
+end;
+$$;
+revoke all on function public.activate_verified_phone_profile(text) from public;
+grant execute on function public.activate_verified_phone_profile(text) to authenticated;
