@@ -129,3 +129,8 @@ grant execute on function public.phone_account_exists(text) to anon, authenticat
 create unique index if not exists franchises_phone_last10_unique
 on public.franchises (right(regexp_replace(phone, '[^0-9]', '', 'g'),10))
 where phone is not null and length(regexp_replace(phone, '[^0-9]', '', 'g')) >= 10;
+
+-- Profile identity and role fields are managed by the Auth trigger and Super Admin only.
+drop policy if exists profiles_insert_pending_customer on public.profiles;
+drop policy if exists profiles_admin_insert on public.profiles;
+drop policy if exists profiles_update_self_limited on public.profiles;
