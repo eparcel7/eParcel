@@ -5,6 +5,9 @@ on:
   push:
     paths:
       - "index.html"
+      - "portal-auth.js"
+      - "supabase-client.js"
+      - "backend/**"
       - "manifest.webmanifest"
       - "sw.js"
       - "icon.svg"
