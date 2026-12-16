@@ -3,10 +3,10 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function userDoc() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return get(/databases/$(database)/documents/Users/$(request.auth.uid)).data;
     }
     function hasProfile() {
-      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      return signedIn() && exists(/databases/$(database)/documents/Users/$(request.auth.uid));
     }
     function roleIs(role) { return hasProfile() && userDoc().role == role; }
     function isAdmin() { return roleIs('super_admin'); }
@@ -25,7 +25,7 @@ service cloud.firestore {
 
     // Roles and franchise assignments are provisioned by the owner in Firebase Console.
     // A signed-in user can read only their own profile; no client can change role fields.
-    match /users/{uid} {
+    match /Users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create, update, delete: if isAdmin();
     }
