@@ -67,5 +67,27 @@ begin
   where id=v_uid;
 end;
 $$;
-revoke all on function public.activate_verified_phone_profile(text) from public;
+revoke all on function public.activate_verified_phone_profile(text) from public, anon;
 grant execute on function public.activate_verified_phone_profile(text) to authenticated;
+
+-- Verify owner phone claims against the actual verified Auth user, not editable profile metadata.
+create or replace function public.protect_single_super_admin()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare v_auth_phone text; v_confirmed timestamptz; v_auth_digits text; v_new_digits text;
+begin
+  select u.phone,u.phone_confirmed_at into v_auth_phone,v_confirmed from auth.users u where u.id=new.id;
+  v_auth_digits := regexp_replace(coalesce(v_auth_phone,''), '[^0-9]', '', 'g');
+  v_new_digits := regexp_replace(coalesce(new.phone,''), '[^0-9]', '', 'g');
+  if new.role='super_admin' and not (v_auth_digits='918128558182' and v_confirmed is not null) then
+    raise exception 'Only the verified owner mobile +91 8128558182 can be Super Admin.';
+  end if;
+  if v_new_digits='918128558182' and not (v_auth_digits='918128558182' and (v_confirmed is not null or (tg_op='INSERT' and new.role='customer' and new.active=false))) then
+    raise exception 'Owner mobile number must be verified through phone OTP.';
+  end if;
+  if tg_op='UPDATE' and regexp_replace(coalesce(old.phone,''), '[^0-9]', '', 'g')='918128558182' then
+    new.phone:='+918128558182'; new.role:='super_admin'; new.active:=true;
+  end if;
+  return new;
+end;
+$$;
