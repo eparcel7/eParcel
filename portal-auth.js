@@ -5,7 +5,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
 const date=v=>v?new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"—";
 const roles={super_admin:"Super Admin",franchise:"Franchise",customer:"Customer",sales_executive:"Sales Executive"};
-let user=null,profile=null,mode="phone",phonePicker=null,authDigits="",pendingName="",pendingPin="";
+let user=null,profile=null,mode="phone",phonePicker=null,authDigits="";
 function msg(el,s,bad=false){if(!el)return;el.hidden=false;el.textContent=s;el.style.color=bad?"#a32616":"#236b35";}
 function phone(){return (phonePicker?.getNumber?.()||$("authPhone")?.value||"").replace(/\D/g,"");}
 function authShell(){return '<button class="close" id="authClose">×</button><div class="eyebrow">eParcel secure portal</div><h2>WELCOME TO ePARCEL</h2>';}
@@ -19,9 +19,7 @@ function renderAuth(){
   body='<p class="muted">WELCOME BACK. ENTER YOUR 6-DIGIT MPIN.</p><form id="authForm"><div class="field"><label>MOBILE NUMBER</label><input value="'+esc("+"+authDigits)+'" disabled></div><div class="field"><label>MPIN</label><input id="authPin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="current-password" required></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">LOGIN TO DASHBOARD</button></form><button class="auth-tab" id="forgotPin" type="button">FORGOT MPIN? CONTACT ADMIN</button><button class="auth-tab" id="backPhone" type="button">CHANGE NUMBER</button>';
  }else if(mode==="new"){
   body='<p class="muted">NEW CUSTOMER? CREATE YOUR ACCOUNT.</p><form id="authForm"><div class="field"><label>MOBILE NUMBER</label><input value="'+esc("+"+authDigits)+'" disabled></div><div class="field"><label>YOUR NAME</label><input id="authName" maxlength="80" required autocomplete="name"></div><div class="field"><label>CREATE 6-DIGIT MPIN</label><input id="authPin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="new-password"></div><div class="field"><label>CONFIRM MPIN</label><input id="authConfirm" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="new-password"></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">CREATE ACCOUNT & LOGIN</button></form><button class="auth-tab" id="backPhone" type="button">CHANGE NUMBER</button><div class="notice">ACCOUNT ACCESS IS PROTECTED BY YOUR 6-DIGIT MPIN. USE YOUR OWN MOBILE NUMBER.</div>';
- }else{
-  body='<p class="muted">ENTER THE SMS OTP SENT TO '+esc("+"+authDigits)+'.</p><form id="authForm"><div class="field"><label>6-DIGIT OTP</label><input id="authOtp" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="one-time-code"></div><p id="authMessage" style="min-height:22px;font-size:13px"></p><button class="btn dark" id="authSubmit" style="width:100%">VERIFY & OPEN DASHBOARD</button></form><button class="auth-tab" id="backPhone" type="button">CANCEL</button>';
- }
+
  box.innerHTML=authShell()+body;
  $("authClose").onclick=()=>modal.classList.remove("show");
  $("backPhone")?.addEventListener("click",()=>{mode="phone";renderAuth();});
@@ -32,7 +30,6 @@ function renderAuth(){
   $("authForm").onsubmit=phoneContinue;
  }else if(mode==="login")$("authForm").onsubmit=existingLogin;
  else if(mode==="new")$("authForm").onsubmit=beginSignup;
- else $("authForm").onsubmit=verifySignup;
 }
 async function phoneContinue(e){
  e.preventDefault();authDigits=phone();const el=$("authMessage"),btn=$("authSubmit");
