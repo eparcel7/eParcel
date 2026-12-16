@@ -124,3 +124,8 @@ end;
 $$;
 revoke all on function public.phone_account_exists(text) from public;
 grant execute on function public.phone_account_exists(text) to anon, authenticated;
+
+-- One active franchise identity per normalized mobile number.
+create unique index if not exists franchises_phone_last10_unique
+on public.franchises (right(regexp_replace(phone, '[^0-9]', '', 'g'),10))
+where phone is not null and length(regexp_replace(phone, '[^0-9]', '', 'g')) >= 10;
