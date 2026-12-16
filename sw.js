@@ -1,5 +1,5 @@
-const CACHE_NAME = "eparcel-site-v37";
-const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = "eparcel-site-v38";
+const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./eparcel-logo.svg", "./portal-auth.js", "./supabase-client.js"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
   self.skipWaiting();
