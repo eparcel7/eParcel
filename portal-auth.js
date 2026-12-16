@@ -7,7 +7,7 @@ function message(s,error=true){const el=$("pinLoginMessage");if(el){el.textConte
 let phonePicker=null,authMode="login";
 function selectedPhoneDigits(){
  const raw=phonePicker?.getNumber?.()||$("pinLoginMobile")?.value||"";
- return raw.replace(/\\D/g,"");
+ return raw.replace(/\D/g,"");
 }
 function setAuthMode(mode){
  authMode=mode;
@@ -51,7 +51,7 @@ async function login(e){
  const phone=selectedPhoneDigits();
  const pin=$("pinLoginPin").value;
  if(phone.length<10||phone.length>15)return message("Please enter a valid mobile number with country code.");
- if(!/^\\d{6}$/.test(pin))return message("PIN must contain exactly 6 digits.");
+ if(!/^\d{6}$/.test(pin))return message("PIN must contain exactly 6 digits.");
  if(authMode==="register"){
   const name=$("registerName").value.trim(),confirm=$("confirmPin").value;
   if(name.length<2)return message("Please enter your full name.");
