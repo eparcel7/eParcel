@@ -69,6 +69,29 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /addresses/{addressId} {
+      allow read: if signedIn() && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if signedIn() && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+    }
+
+    match /supportTickets/{ticketId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /riders/{riderId} {
+      allow read: if hasProfile();
+      allow write: if isAdmin();
+    }
+
+    match /portalSettings/{settingId} {
+      allow read: if hasProfile();
+      allow write: if isAdmin();
+    }
+
     match /ledgerEntries/{entryId} {
       allow read: if isAdmin()
         || (isFranchise() && resource.data.franchiseId == userDoc().franchiseId)
