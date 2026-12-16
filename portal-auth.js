@@ -94,9 +94,9 @@ async function login(e){
 }
 const roleNames={super_admin:"Super Admin",franchise:"Franchise",customer:"Customer",sales_executive:"Sales Executive"};
 const roleIcons={super_admin:"👑",franchise:"🏢",customer:"👤",sales_executive:"🤝"};
-function allowedSections(){return activeRole==="super_admin"?["overview","bookings","users","rates","customers","tracking","ledger"]:activeRole==="franchise"?["overview","bookings","customers","tracking","ledger"]:activeRole==="sales_executive"?["overview","bookings","tracking"]:["overview","bookings","tracking","ledger"];}
+function allowedSections(){return activeRole==="super_admin"?["overview","bookings","dispatch","users","rates","customers","riders","tracking","addresses","invoices","support","settings"]:activeRole==="franchise"?["overview","bookings","dispatch","customers","tracking","addresses","support","ledger"]:activeRole==="sales_executive"?["overview","bookings","tracking","support"]:["overview","bookings","tracking","addresses","invoices","support","ledger"]; }
 function dashShell(){
- const sections=allowedSections(),names={overview:"Overview",bookings:"Bookings",users:"Team & roles",rates:"Rate master",customers:"Customers",tracking:"Tracking",ledger:"Ledger"};
+ const sections=allowedSections(),names={overview:"Overview",bookings:"Bookings",dispatch:"Dispatch queue",users:"Team & roles",rates:"Rate master",customers:"Customers",riders:"Rider fleet",tracking:"Tracking",addresses:"Address book",invoices:"Invoices & ledger",support:"Support tickets",settings:"Portal settings",ledger:"Ledger"};
  box.classList.add("portal-box");box.classList.add("portal-dashboard");
  box.innerHTML=`<style>
  .portal-dashboard{max-width:1180px!important;width:min(1180px,96vw)!important;padding:0!important;overflow:hidden!important}
@@ -128,7 +128,7 @@ function dashShell(){
  @media(max-width:720px){.pd-layout{grid-template-columns:1fr;max-height:calc(90vh - 60px)}.pd-side{display:flex;overflow:auto;padding:8px;gap:5px;border-right:0;border-bottom:1px solid #ddd}.pd-nav{white-space:nowrap;width:auto;margin:0}.pd-main{padding:14px}.pd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pd-form{grid-template-columns:1fr}.pd-form .wide{grid-column:auto}.pd-user{display:none}}
  </style>
  <div class="pd-head"><div class="pd-brand"><small>INTERNATIONAL COURIER SERVICES</small>ePARCEL PORTAL</div><div class="pd-user"><b>${esc(activeProfile.displayName||roleNames[activeRole])}</b>${esc(roleNames[activeRole])}</div><button class="btn light" id="pdLogout">Logout</button></div>
- <div class="pd-layout"><aside class="pd-side">${sections.map(s=>`<button class="pd-nav ${s==="overview"?"active":""}" data-page="${s}">${({overview:"📊",bookings:"📦",users:"👥",rates:"💰",customers:"🏢",tracking:"🧭",ledger:"🧾"})[s]} ${names[s]}</button>`).join("")}</aside>
+ <div class="pd-layout"><aside class="pd-side">${sections.map(s=>`<button class="pd-nav ${s==="overview"?"active":""}" data-page="${s}">${({overview:"📊",bookings:"📦",dispatch:"🚚",users:"👥",rates:"💰",customers:"🏢",riders:"🛵",tracking:"🧭",addresses:"📍",invoices:"🧾",support:"🎫",settings:"⚙️",ledger:"🧾"})[s]} ${names[s]}</button>`).join("")}</aside>
  <main class="pd-main" id="pdContent"><div class="pd-empty">Loading your secure dashboard…</div></main></div>`;
  $("pdLogout").onclick=logout;
  box.querySelectorAll(".pd-nav").forEach(b=>b.onclick=()=>{box.querySelectorAll(".pd-nav").forEach(x=>x.classList.toggle("active",x===b));loadPage(b.dataset.page);});
@@ -157,7 +157,12 @@ async function loadPage(page){
   if(page==="rates")return await ratesPage(host);
   if(page==="customers")return await customersPage(host);
   if(page==="tracking")return await trackingPage(host);
-  if(page==="ledger")return await ledgerPage(host);
+  if(page==="dispatch")return await dispatchPage(host);
+  if(page==="riders")return await ridersPage(host);
+  if(page==="addresses")return await addressesPage(host);
+  if(page==="invoices"||page==="ledger")return await ledgerPage(host);
+  if(page==="support")return await supportPage(host);
+  if(page==="settings")return await settingsPage(host);
  }catch(err){host.innerHTML=`<div class="pd-note">Data load nahi hua: ${esc(err.message||err.code)}. Firestore Rules aur collection names verify karne honge.</div>`;}
 }
 async function overview(host){
@@ -214,6 +219,42 @@ async function trackingPage(host){
  <div class="pd-card"><b>Recent visible shipments</b>${tableBookings(rows)}</div><div class="pd-note">Live carrier API tracking is not connected. These are manual portal status updates only.</div>`;
  const trackingForm=$("trackingForm");
  if(trackingForm)trackingForm.onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await dbApi.addDoc(dbApi.collection(window.eParcelFirebase.db,"trackingEvents"),{bookingId:String(f.get("bookingId")).trim(),status:String(f.get("status")),description:String(f.get("description")).trim(),createdBy:activeUser.uid,createdAt:dbApi.serverTimestamp()});$("trackingFeedback").textContent="Tracking event saved.";}catch(err){$("trackingFeedback").textContent=err.message||err.code;}};
+}
+async function dispatchPage(host){
+ const rows=await getDocsFor("bookings",bookingFilters());
+ host.innerHTML=`<div class="pd-title"><div><h2>Dispatch queue</h2><div class="pd-muted">Shipments waiting for pickup, transit or delivery.</div></div></div><div class="pd-card"><b>Open shipments</b>${tableBookings(rows.filter(x=>!["Delivered","Cancelled"].includes(x.status)))}</div>${activeRole==="super_admin"?'<div class="pd-note">Use Tracking to record scans and update shipment status. Carrier API integration is not configured yet.</div>':""}`;
+}
+async function ridersPage(host){
+ if(activeRole!=="super_admin")throw new Error("Rider management is available to Super Admin only.");
+ const rows=await getDocsFor("riders");
+ host.innerHTML=`<div class="pd-title"><div><h2>Rider fleet</h2><div class="pd-muted">Register pickup and delivery riders.</div></div></div>
+ <form class="pd-form" id="riderForm"><div class="field"><label>Rider name *</label><input name="name" required></div><div class="field"><label>Mobile *</label><input name="phone" required></div><div class="field"><label>Hub / City *</label><input name="hub" required></div><div class="field"><label>Active</label><select name="active"><option value="true">Active</option><option value="false">Inactive</option></select></div><div class="wide"><button class="pd-btn">Add rider</button><span id="riderFeedback" class="pd-muted"></span></div></form>
+ <div class="pd-card"><b>Riders</b><div class="pd-table-wrap"><table class="pd-table"><thead><tr><th>Name</th><th>Mobile</th><th>Hub</th><th>Active</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.phone)}</td><td>${esc(x.hub)}</td><td>${x.active===false?"No":"Yes"}</td></tr>`).join("")}</tbody></table></div></div>`;
+ $("riderForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await dbApi.addDoc(dbApi.collection(window.eParcelFirebase.db,"riders"),{name:String(f.get("name")).trim(),phone:String(f.get("phone")).trim(),hub:String(f.get("hub")).trim(),active:f.get("active")==="true",createdAt:dbApi.serverTimestamp()});await ridersPage(host);}catch(err){$("riderFeedback").textContent=err.message||err.code;}};
+}
+async function addressesPage(host){
+ const rows=await getDocsFor("addresses",[["ownerUid","==",activeUser.uid]]);
+ host.innerHTML=`<div class="pd-title"><div><h2>Address book</h2><div class="pd-muted">Save shipper and receiver details for faster bookings.</div></div></div>
+ <form class="pd-form" id="addressForm"><div class="field"><label>Address type *</label><select name="type"><option>Shipper</option><option>Receiver</option></select></div><div class="field"><label>Name *</label><input name="name" required></div><div class="field"><label>Mobile *</label><input name="phone" required></div><div class="field"><label>City *</label><input name="city" required></div><div class="field wide"><label>Full address *</label><input name="address" required></div><div class="wide"><button class="pd-btn">Save address</button><span id="addressFeedback" class="pd-muted"></span></div></form>
+ <div class="pd-card"><b>Saved addresses</b><div class="pd-table-wrap"><table class="pd-table"><thead><tr><th>Type</th><th>Name</th><th>Mobile</th><th>City</th><th>Address</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.type)}</td><td>${esc(x.name)}</td><td>${esc(x.phone)}</td><td>${esc(x.city)}</td><td>${esc(x.address)}</td></tr>`).join("")}</tbody></table></div>${rows.length?"":'<div class="pd-empty">No saved addresses yet.</div>'}</div>`;
+ $("addressForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await dbApi.addDoc(dbApi.collection(window.eParcelFirebase.db,"addresses"),{ownerUid:activeUser.uid,type:String(f.get("type")),name:String(f.get("name")).trim(),phone:String(f.get("phone")).trim(),city:String(f.get("city")).trim(),address:String(f.get("address")).trim(),createdAt:dbApi.serverTimestamp()});await addressesPage(host);}catch(err){$("addressFeedback").textContent=err.message||err.code;}};
+}
+async function supportPage(host){
+ const filters=activeRole==="super_admin"?[]:[["ownerUid","==",activeUser.uid]];
+ const rows=await getDocsFor("supportTickets",filters);
+ host.innerHTML=`<div class="pd-title"><div><h2>Support tickets & NDR</h2><div class="pd-muted">Create a query and follow its status.</div></div></div>
+ <form class="pd-form" id="ticketForm"><div class="field"><label>AWB (optional)</label><input name="awb"></div><div class="field"><label>Issue type *</label><select name="type"><option>Shipment delay</option><option>Pickup request</option><option>Address correction</option><option>Delivery reschedule</option><option>Damaged parcel</option><option>Other</option></select></div><div class="field wide"><label>Message *</label><input name="message" required></div><div class="wide"><button class="pd-btn">Submit ticket</button><span id="ticketFeedback" class="pd-muted"></span></div></form>
+ <div class="pd-card"><b>My tickets / support queue</b><div class="pd-table-wrap"><table class="pd-table"><thead><tr><th>Ticket</th><th>AWB</th><th>Issue</th><th>Message</th><th>Status</th><th>Created</th>${activeRole==="super_admin"?"<th>Action</th>":""}</tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.awb||"—")}</td><td>${esc(x.type)}</td><td>${esc(x.message)}</td><td>${esc(x.status||"Open")}</td><td>${dateText(x.createdAt)}</td>${activeRole==="super_admin"?`<td><button class="pd-btn alt" data-ticket="${esc(x.id)}">Resolve</button></td>`:""}</tr>`).join("")}</tbody></table></div>${rows.length?"":'<div class="pd-empty">No tickets found.</div>'}</div>`;
+ $("ticketForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await dbApi.addDoc(dbApi.collection(window.eParcelFirebase.db,"supportTickets"),{ownerUid:activeUser.uid,customerUid:activeRole==="customer"?activeUser.uid:null,awb:String(f.get("awb")||"").trim(),type:String(f.get("type")),message:String(f.get("message")).trim(),status:"Open",createdAt:dbApi.serverTimestamp()});await supportPage(host);}catch(err){$("ticketFeedback").textContent=err.message||err.code;}};
+ host.querySelectorAll("[data-ticket]").forEach(b=>b.onclick=async()=>{try{await dbApi.updateDoc(dbApi.doc(window.eParcelFirebase.db,"supportTickets",b.dataset.ticket),{status:"Resolved",updatedAt:dbApi.serverTimestamp()});await supportPage(host);}catch(err){alert(err.message||err.code);}});
+}
+async function settingsPage(host){
+ if(activeRole!=="super_admin")throw new Error("Admin only.");
+ const snap=await dbApi.getDoc(dbApi.doc(window.eParcelFirebase.db,"portalSettings","main"));
+ const s=snap.exists()?snap.data():{};
+ host.innerHTML=`<div class="pd-title"><div><h2>Portal settings</h2><div class="pd-muted">Business contact and operational defaults.</div></div></div>
+ <form class="pd-form" id="settingsForm"><div class="field"><label>Business name</label><input name="businessName" value="${esc(s.businessName||"eParcel")}"></div><div class="field"><label>Support WhatsApp</label><input name="supportPhone" value="${esc(s.supportPhone||"9033525527")}"></div><div class="field"><label>Brand colour</label><input name="brandColour" value="${esc(s.brandColour||"#FFC800")}"></div><div class="field"><label>Default currency</label><input name="currency" value="${esc(s.currency||"INR")}"></div><div class="wide"><button class="pd-btn">Save settings</button><span id="settingsFeedback" class="pd-muted"></span></div></form>`;
+ $("settingsForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await dbApi.setDoc(dbApi.doc(window.eParcelFirebase.db,"portalSettings","main"),{businessName:String(f.get("businessName")),supportPhone:String(f.get("supportPhone")),brandColour:String(f.get("brandColour")),currency:String(f.get("currency")),updatedAt:dbApi.serverTimestamp()},{merge:true});$("settingsFeedback").textContent="Settings saved.";}catch(err){$("settingsFeedback").textContent=err.message||err.code;}};
 }
 async function ledgerPage(host){
  const filters=activeRole==="customer"?[["customerUid","==",activeUser.uid]]:activeRole==="franchise"?[["franchiseId","==",activeProfile.franchiseId]]:[];
