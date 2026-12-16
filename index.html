@@ -126,9 +126,6 @@ function setupCountryPicker(config){
 setupCountryPicker({picker:"calcCountryPicker",menu:"countryMenu",options:"countryOptions",search:"countrySearch",trigger:"countryTrigger",select:"calcCountry",flag:"selectedFlag",label:"selectedCountry"});
 setupCountryPicker({picker:"bookingCountryPicker",menu:"bookingCountryMenu",options:"bookingCountryOptions",search:"bookingCountrySearch",trigger:"bookingCountryTrigger",select:"destinationCountry",flag:"bookingSelectedFlag",label:"bookingSelectedCountry"});
 
-$("calcBtn").addEventListener("click",()=>{$("calcResult").style.display="block";$("calcResult").textContent="Live eParcel rates are not connected yet. Please contact our team for a verified quotation.";});
-$("trackBtn").addEventListener("click",()=>{const n=$("trackNo").value.trim();$("trackMessage").style.display="block";$("trackMessage").textContent=n?"Tracking API is not connected yet for AWB "+n+". Please contact eParcel on WhatsApp for the latest update.":"Please enter a tracking / AWB number.";});
-$("bookingForm").addEventListener("submit",e=>{e.preventDefault();if(!$("destinationCountry").value){alert("Please select a destination country.");$("bookingCountryTrigger").focus();return;}const msg=["New eParcel Booking Enquiry","Name: "+$("customerName").value,"Mobile: "+$("customerPhone").value,"Destination: "+$("destinationCountry").value,"Weight: "+($("weight").value||"Not specified")+" KG","Parcel details: "+($("parcelInfo").value||"Not specified")].join("");window.open("https://wa.me/919033525527?text="+encodeURIComponent(msg),"_blank","noopener");});
 if("serviceWorker"in navigator){addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
 </script>
 <script src="https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.13/dist/js/intlTelInput.min.js"></script>
