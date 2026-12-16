@@ -91,3 +91,5 @@ begin
   return new;
 end;
 $$;
+
+revoke all on function public.protect_single_super_admin() from public, anon, authenticated;
