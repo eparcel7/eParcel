@@ -34,7 +34,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Check portal JavaScript syntax
+      - name: Check portal JavaScript syntax (no-OTP auth)
         run: node --input-type=module --check < portal-auth.js
       - name: Install dependencies
         run: npm install
