@@ -11,6 +11,7 @@ The browser uses only the Supabase publishable key in `supabase-client.js`. Neve
 - Login starts with a mobile number.
 - Existing accounts continue with their 6-digit MPIN and open the role-specific dashboard.
 - New customers enter their name and MPIN, confirm it, verify the mobile number with SMS OTP, and are signed in automatically.
+- A new Auth profile stays inactive until OTP verification is complete; only then does the database assign Customer / Franchise / Super Admin. Admin-disabled accounts cannot reactivate themselves.
 - Forgot MPIN: customer must contact the admin; no self-service reset is enabled.
 - Owner / only Super Admin phone: **+91 8128558182**. The database trigger assigns Super Admin only to this verified phone and protects it from role changes.
 - A phone matching an active franchise record receives the Franchise role when that phone is verified through OTP. Add the franchise record from the Super Admin portal first.
