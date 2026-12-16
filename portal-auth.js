@@ -79,6 +79,7 @@ async function verifySignup(e){
  try{
   const {data,error}=await supabase.auth.verifyOtp({phone:"+"+authDigits,token,type:"sms"});if(error)throw error;
   const {data:u,error:ue}=await supabase.auth.updateUser({password:pendingPin,data:{display_name:pendingName,phone:"+"+authDigits}});if(ue)throw ue;
+  const {error:ae}=await supabase.rpc("activate_verified_phone_profile",{p_display_name:pendingName});if(ae)throw ae;
   const {data:p,error:pe}=await supabase.from("profiles").select("*").eq("id",u.user.id).single();if(pe)throw pe;
   if(!p.active||!roles[p.role])throw Error("ACCOUNT IS NOT ACTIVE. CONTACT ADMIN.");
   user=u.user;profile=p;pendingPin="";await dashboard();
