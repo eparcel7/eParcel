@@ -57,7 +57,9 @@ async function existingLogin(e){
   if(!p.active||!roles[p.role]){await supabase.auth.signOut();throw Error("ACCOUNT INACTIVE. PLEASE CONTACT ADMIN.");}
   user=result.data.user;profile=p;await dashboard();
  }catch(err){msg(el,err.message||"LOGIN FAILED.",true);}
- finally{if($("authSubmit"))$("authSubmit").disabled=fasync function beginSignup(e){
+ finally{if($("authSubmit"))$("authSubmit").disabled=false;}
+}
+async function beginSignup(e){
  e.preventDefault();const name=$("authName").value.trim().toUpperCase(),pin=$("authPin").value,confirm=$("authConfirm").value,el=$("authMessage"),btn=$("authSubmit");
  if(name.length<2)return msg(el,"PLEASE ENTER YOUR NAME.",true);
  if(!/^\d{6}$/.test(pin))return msg(el,"MPIN MUST BE EXACTLY 6 DIGITS.",true);
