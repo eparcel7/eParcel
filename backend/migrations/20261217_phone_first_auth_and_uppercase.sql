@@ -51,6 +51,9 @@ begin
     when 'profiles' then array['display_name']
     when 'franchises' then array['name','address']
     when 'customers' then array['name']
+    when 'rate_master' then array['country','carrier']
+    when 'riders' then array['name','hub']
+    when 'portal_settings' then array['business_name','currency']
     when 'addresses' then array['type','name','city','address']
     when 'support_tickets' then array['type','message']
     when 'bookings' then array['shipper_name','destination_country','parcel_details','current_location']
@@ -72,7 +75,7 @@ $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['profiles','franchises','customers','addresses','support_tickets','bookings','tracking_events','ledger_entries','public_enquiries'] loop
+  foreach t in array array['profiles','franchises','customers','rate_master','riders','portal_settings','addresses','support_tickets','bookings','tracking_events','ledger_entries','public_enquiries'] loop
     execute format('drop trigger if exists eparcel_uppercase_%I on public.%I',t,t);
     execute format('create trigger eparcel_uppercase_%I before insert or update on public.%I for each row execute function public.enforce_eparcel_uppercase()',t,t);
   end loop;
